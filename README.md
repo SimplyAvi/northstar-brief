@@ -1,0 +1,408 @@
+# Northstar Brief
+
+Northstar Brief is a planned local-first Jarvis-style morning intelligence desk.
+It should give a polished animated dashboard, spoken daily briefing, searchable briefing history, and personalized analysis across markets, technology, world events, calendar, email, and selected personal topics.
+
+The project avoids Home Assistant and avoids Claude lock-in.
+All required runtime building blocks should be open source, and paid APIs should be optional rather than required.
+
+## Why this name
+
+`Jarvis` is heavily used across GitHub projects and is associated with an existing fictional assistant brand.
+`Northstar Brief` is more distinctive and describes the product goal: a daily and on-demand guide to what matters.
+
+## Product goals
+
+- Show an always-available morning dashboard on desktop.
+- Provide a `Refresh latest` button for early wakeups or on-demand updates.
+- Run a scheduled morning briefing automatically.
+- Optionally run lightweight hourly refreshes that only spend model tokens when something important changed.
+- Save every article, source, topic, summary, briefing, and user query to a searchable history.
+- Let the user ask questions against both latest news and historical briefings.
+- Read the quick synopsis out loud.
+- Read any selected card, section, or answer out loud.
+- Support voice or text follow-up questions.
+- Include onboarding so the user can choose interests, sources, market indicators, analysis depth, and update cadence.
+- Support custom topics such as companies, tickers, industries, government policy, AI labs, sports, crypto, people, and countries.
+- Keep model providers swappable through an OpenAI-compatible abstraction.
+- Keep the target model cost under $5/month for normal personal use.
+
+## Initial product surfaces
+
+### Desktop dashboard
+
+The desktop dashboard is the first surface.
+It should include:
+
+- Morning synopsis.
+- Market pulse.
+- Technology and AI pulse.
+- World events.
+- Calendar and email priority brief.
+- Day plan.
+- Analysis and watchlist.
+- Refresh latest button.
+- Search and ask box.
+- Read aloud controls.
+- History browser.
+
+### Future iPhone app
+
+A native iPhone app is a phase two product.
+It should sync with the desktop account and support:
+
+- Morning brief view.
+- Push notifications.
+- Lock screen widget or Live Activity for the top summary.
+- Tap-to-listen audio briefing.
+- Queue a query from the phone.
+- Shared preferences, history, sources, watchlists, and read state.
+
+### Future personal integrations
+
+Personal data integrations should be permissioned and separated from public news intelligence.
+Likely integrations:
+
+- Calendar.
+- Email.
+- Slack or Discord.
+- Social feeds where APIs allow access.
+- Messages only where the platform permits secure access.
+
+## Dashboard sections
+
+### Morning synopsis
+
+A short executive summary that says:
+
+- What changed overnight.
+- What matters today.
+- What is noise.
+- What to watch by noon.
+
+### Markets
+
+Market data should include:
+
+- Futures.
+- Major indices.
+- Rates.
+- Oil.
+- Gold.
+- Crypto.
+- Volatility.
+- Sector movement.
+- Watchlist tickers.
+- Earnings and filings.
+- Top market-moving news.
+- Analysis of why the moves matter.
+
+### Government and policy analysis
+
+Government and policy analysis should detect:
+
+- New regulations.
+- Proposed rules.
+- Passed laws.
+- Agency actions.
+- Tariffs.
+- Budget changes.
+- Interest-rate policy.
+- Geopolitical actions.
+
+For each item, the system should produce:
+
+- Affected industries.
+- Affected public companies when possible.
+- Historical analogs.
+- Likely short-term impact.
+- Medium-term questions.
+- Indicators to monitor.
+
+### Technology and AI
+
+Technology coverage should include:
+
+- AI model releases.
+- AI infrastructure.
+- Chips and data centers.
+- Developer tools.
+- Cybersecurity.
+- GitHub trends.
+- Startup and product launches.
+- Research papers.
+
+### World events
+
+World events should include:
+
+- Major international developments.
+- US news.
+- Geopolitics.
+- Energy.
+- Disasters and crises.
+- Economic indicators.
+
+### Calendar, email, and day plan
+
+The personal day brief should include:
+
+- Today’s meetings.
+- Conflicts and preparation reminders.
+- Important unread email.
+- People waiting on a reply.
+- Tasks implied by email or calendar events.
+- Suggested focus blocks.
+- A ranked plan for the day.
+
+## Onboarding requirements
+
+The first-run onboarding should ask the user to configure:
+
+1. Interests.
+2. Preferred sources.
+3. Blocked or low-priority sources.
+4. Companies and tickers to follow.
+5. Market indicators to include.
+6. Government and policy categories to monitor.
+7. Analysis style.
+8. Briefing length.
+9. Voice preference.
+10. Update cadence.
+11. Calendar and email permissions.
+12. Monthly model budget target.
+
+The onboarding should produce a local profile that can be edited later.
+
+## Open-source-first technical stack
+
+The initial implementation should prefer these open-source building blocks:
+
+- TypeScript.
+- React.
+- Vite or Next.js.
+- Tailwind CSS.
+- DaisyUI or shadcn/ui.
+- Framer Motion or Motion One for animations.
+- SQLite for local storage.
+- Prisma, Drizzle, or Kysely for database access.
+- Feedparser or rss-parser for RSS ingestion.
+- Playwright only for sources that explicitly permit browser automation.
+- Whisper.cpp for optional local speech-to-text.
+- Piper, Kokoro, or browser SpeechSynthesis for text-to-speech.
+- OpenAI-compatible SDK layer for hosted model calls.
+- Ollama-compatible local model support as an optional future fallback.
+
+The product should not require Claude.
+Claude can be supported later as an optional premium provider.
+
+## Free-first data sources
+
+### Core free sources
+
+- RSS feeds from selected news, tech, finance, and government sources.
+- GDELT for global event tracking and history.
+- Hacker News API for technology signal.
+- GitHub API or GitHub trending data for developer trends.
+- SEC EDGAR feeds and APIs for filings.
+- Federal Reserve and Treasury public data where relevant.
+- arXiv feeds for AI and computer science research.
+
+### Optional free-tier sources
+
+- Finnhub free tier for market news and quotes.
+- Alpha Vantage free tier for selected market and news sentiment calls.
+- NewsData.io, Mediastack, Perigon, or NewsAPI only if their terms and pricing fit the intended use.
+
+### Source rules
+
+- Prefer RSS and public datasets before paid APIs.
+- Store source links and timestamps for every item.
+- Do not scrape sources whose terms prohibit it.
+- Do not require a paid API for the core experience.
+- Treat every source as a plug-in with its own permissions, quota, and cost.
+
+## Model strategy
+
+The model layer should support multiple providers through a common interface.
+Initial targets:
+
+- OpenAI-compatible API.
+- Gemini Flash free or low-cost tier.
+- OpenRouter free or low-cost models.
+- Optional local model support through Ollama.
+- Optional Claude support only as a premium provider.
+
+Routine summarization should use cheap models.
+More expensive models should only be used for explicit deep analysis or fallback.
+
+## Token and cost strategy
+
+The system should control token usage by design:
+
+1. Fetch metadata and snippets first.
+2. Deduplicate repeated stories.
+3. Cluster articles by topic.
+4. Summarize only representative items.
+5. Cache all article summaries.
+6. Generate section summaries from cached notes.
+7. Generate the final briefing from compressed section summaries.
+8. Run hourly refreshes only when article clusters materially changed.
+
+Target model budget:
+
+- Lean daily use: under $1/month if possible.
+- Rich daily dashboard: under $5/month.
+- Expensive premium analysis: opt-in only.
+
+## Storage requirements
+
+The local database should store:
+
+- Sources.
+- Raw fetched article metadata.
+- Article content where legally permitted.
+- Article snippets.
+- Topic clusters.
+- Entity extraction.
+- Ticker extraction.
+- Summary cache.
+- Briefing runs.
+- User queries.
+- User preferences.
+- Read or dismissed state.
+- Source reliability notes.
+
+History should be queryable by topic, source, date, company, ticker, industry, and briefing run.
+
+## Read aloud requirements
+
+The read aloud feature should support:
+
+- Read quick brief.
+- Read full brief.
+- Read selected section.
+- Read selected card.
+- Stop, pause, resume, and skip.
+- Voice selection where supported.
+- Short voice answers to follow-up questions.
+
+A browser-based TTS path is acceptable for the first prototype.
+A local or hosted high-quality voice can be added later.
+
+## Animation and UI direction
+
+The UI should feel like a command center rather than a static news page.
+Useful inspiration areas:
+
+- Animated voice orb.
+- Audio waveform.
+- Smooth card transitions.
+- Timeline of the morning.
+- Market pulse indicators.
+- High-density information cards.
+- Dark cinematic theme.
+- Keyboard-first search and command palette.
+
+GitHub projects to inspect for UI inspiration:
+
+- `mdjahid11978-design/ai-jarvis-system`.
+- `cyber1443/jarvis-ai-orb-web-animation`.
+- `alexanderqchen/orb-ui`.
+- `deepgram/ui`.
+- `chevgan/react-ai-voice-visualizer`.
+- `amunozdev/voiceorbs`.
+- `OrbitingBucket/voice-orb-visualizer`.
+
+## Security and privacy requirements
+
+- Never commit API keys or OAuth tokens.
+- Store secrets in local environment or a secure vault.
+- Make email, calendar, social, and message integrations opt-in.
+- Separate public news data from private personal data.
+- Show which sources were used for every answer.
+- Allow deletion of local history.
+- Allow export of local history.
+- Avoid sending private calendar or email data to a model unless explicitly enabled.
+
+## Accessibility requirements
+
+- Keyboard navigation.
+- Readable contrast.
+- Reduced-motion mode.
+- Captions or transcript for spoken briefings.
+- Clear source links.
+- Mobile-responsive layout.
+
+## Initial milestones
+
+### Milestone 1: Local dashboard prototype
+
+- Create React desktop dashboard.
+- Add static sample data.
+- Build animated Jarvis-style shell.
+- Add section cards and read-aloud controls using browser TTS.
+
+### Milestone 2: Ingestion and storage
+
+- Add SQLite database.
+- Add RSS ingestion.
+- Add GDELT ingestion.
+- Add Hacker News ingestion.
+- Add source and article tables.
+- Add deduplication.
+
+### Milestone 3: Summaries and analysis
+
+- Add model provider abstraction.
+- Add cheap summarization pass.
+- Add topic clustering.
+- Add section summaries.
+- Add final morning briefing generation.
+- Add cost tracking.
+
+### Milestone 4: Refresh and history
+
+- Add scheduled morning run.
+- Add Refresh latest button.
+- Add hourly lightweight refresh option.
+- Add searchable history.
+- Add question answering over saved briefings.
+
+### Milestone 5: Personal brief
+
+- Add calendar integration.
+- Add email priority summary.
+- Add day-plan generation.
+- Add explicit permissions and privacy controls.
+
+### Milestone 6: Mobile planning
+
+- Define API for desktop and mobile sync.
+- Design iPhone app surface.
+- Design lock screen widget or Live Activity.
+- Decide whether to build native SwiftUI or a companion web app first.
+
+## Non-goals for the first version
+
+- Home Assistant integration.
+- Smart-home control.
+- Always-listening microphone by default.
+- Paid-only news provider dependency.
+- Claude-only implementation.
+- Social media integrations before the core dashboard works.
+- iPhone app before the desktop dashboard and storage model are stable.
+
+## Development requirements
+
+- Use TypeScript for application code.
+- Keep provider interfaces modular.
+- Keep source adapters modular.
+- Add tests for deduplication, source parsing, summary caching, and cost estimation.
+- Add linting and formatting before the first real implementation PR.
+- Document every required external account and whether it is free, optional, or paid.
+
+## Current status
+
+This repository currently contains the product README and requirements only.
+Implementation has not started yet.
