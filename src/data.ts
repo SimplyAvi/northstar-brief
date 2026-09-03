@@ -1,10 +1,10 @@
 export const morningSynopsis = "Good morning. Risk appetite is steady, but the signal is narrowing: semiconductor leadership remains intact while rates keep pressure on long-duration growth. Watch the 10-year yield, today's cloud earnings read-through, and the first policy headlines out of Washington."
 
 export const marketRows = [
-  { label: 'S&P 500 futures', value: '5,246.25', change: '+0.34%', tone: 'up' },
-  { label: 'Nasdaq futures', value: '18,508.10', change: '+0.58%', tone: 'up' },
-  { label: '10Y Treasury', value: '4.22%', change: '+3 bps', tone: 'down' },
-  { label: 'VIX', value: '14.8', change: '−4.1%', tone: 'up' },
+  { label: 'S&P 500 futures', value: '5,246.25', change: '+0.34%', tone: 'positive', trend: 'Futures gaining', announcement: 'S&P 500 futures are gaining 0.34 percent.' },
+  { label: 'Nasdaq futures', value: '18,508.10', change: '+0.58%', tone: 'positive', trend: 'Tech bid', announcement: 'Nasdaq futures are gaining 0.58 percent.' },
+  { label: '10Y Treasury', value: '4.22%', change: '+3 bps', tone: 'caution', trend: 'Rates rising', announcement: 'The 10 year Treasury yield is up 3 basis points, a caution signal.' },
+  { label: 'VIX', value: '14.8', change: '−4.1%', tone: 'positive', trend: 'Volatility easing', announcement: 'The VIX is down 4.1 percent, meaning volatility is easing.' },
 ]
 
 export const technologyItems = [
@@ -30,6 +30,24 @@ export const watchlist = [
   { ticker: 'MSFT', price: '$415.10', change: '+0.6%', note: 'Cloud commentary remains the key AI demand read-through.' },
   { ticker: 'SPY', price: '$522.42', change: '+0.3%', note: 'Breadth is improving, but not yet broad.' },
 ]
+
+export interface WatchlistItem {
+  ticker: string
+  price: string
+  change: string
+  note: string
+}
+
+export function buildWatchlist(tickers: string[]): WatchlistItem[] {
+  const selected = [...new Set(tickers.map((ticker) => ticker.trim().toUpperCase()).filter(Boolean))]
+  const visible = selected.length ? selected.slice(0, 4) : watchlist.map((item) => item.ticker)
+  return visible.map((ticker) => watchlist.find((item) => item.ticker === ticker) ?? {
+    ticker,
+    price: 'No sample quote',
+    change: 'Profile added',
+    note: 'Saved to your local profile. A live market feed is not connected.',
+  })
+}
 
 export const historyItems = [
   { date: 'Yesterday', title: 'Rate sensitivity returns to the morning brief', meta: 'Markets · 6 min listen' },
