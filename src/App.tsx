@@ -145,12 +145,12 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); searchRef.current?.focus() }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); if (!showPreferences) searchRef.current?.focus() }
       if (event.key === 'Escape') { setHistoryOpen(false); setShowPreferences(false) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [showPreferences])
 
   useEffect(() => resetSpeechSynthesis, [])
 
@@ -192,7 +192,7 @@ export default function App() {
   return <div className="app-shell">
     <aside className="rail" aria-label="Primary navigation"><a className="brand" href="#top" aria-label="Northstar Brief home"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>northstar</span></a><nav><a className="nav-item active" href="#brief"><span className="nav-dot" />Morning brief</a><a className="nav-item" href="#markets">Markets</a><a className="nav-item" href="#technology">Technology</a><a className="nav-item" href="#world">World</a><a className="nav-item" href="#plan">Day plan</a></nav><div className="rail-footer"><button className="nav-item button-link" onClick={openPreferences}><Icon name="settings" size={16} />Preferences</button><p className="local-status"><span /> Local prototype<br /><small>Sample data only</small></p></div></aside>
     <main id="top">
-      <header className="topbar"><div className="date-block"><p>Wednesday · September 3</p><span>YOUR {preferences.analysisStyle.toUpperCase()} DESK</span></div><label className="search-box"><Icon name="search" size={17} /><input name="history-search" ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search local sample brief..." aria-label="Search local sample briefing history" /><kbd>⌘ K</kbd></label><div className="top-actions"><button className="icon-button" onClick={() => setHistoryOpen(true)} aria-label="Open briefing history"><Icon name="history" /></button><button className="refresh-button" onClick={refresh} disabled={refreshing}><Icon name="refresh" /><span>{refreshing ? 'Refreshing sample brief...' : 'Refresh latest'}</span></button></div></header>
+      <header className="topbar"><div className="date-block"><p>Wednesday · September 3</p><span>YOUR {preferences.analysisStyle.toUpperCase()} DESK</span></div><label className="search-box"><Icon name="search" size={17} /><input name="history-search" ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search local sample brief..." aria-label="Search local sample briefing history" /><kbd>⌘ K</kbd></label><div className="top-actions"><button className="icon-button" onClick={() => setHistoryOpen(true)} aria-label="Open briefing history"><Icon name="history" /></button><button className="refresh-button" onClick={refresh} disabled={refreshing} aria-label={refreshing ? 'Refreshing sample brief' : 'Refresh latest sample brief'}><Icon name="refresh" /><span>{refreshing ? 'Refreshing sample brief...' : 'Refresh latest'}</span></button></div></header>
       {query && <div className="search-feedback" role="status">Searching local sample history only · {matchingHistory.length} match{matchingHistory.length === 1 ? '' : 'es'} · no live answer is generated.</div>}
       <div className="status-line"><span className="status-signal" />{refreshStatus(preferences.updateCadence, lastUpdated)}<button onClick={openPreferences}>Configure automation <Icon name="arrow" size={14} /></button></div>
       {storageBlocked && <div className="search-feedback" role="status">This browser is blocking local storage · your profile applies to this session only.</div>}
