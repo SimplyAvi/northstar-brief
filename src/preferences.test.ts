@@ -9,7 +9,9 @@ import {
   parseCommaList,
   readItem,
   refreshStatus,
+  resolveInterests,
   toggleChoice,
+  toggleTopicInterest,
   updateCadences,
   voiceNames,
   writeItem,
@@ -160,5 +162,46 @@ describe('storage guards', () => {
 
   it('yields no storage when there is no window to read it from', () => {
     expect(browserStorage()).toBeUndefined()
+  })
+})
+
+describe('interest resolution', () => {
+  const typeInto = (text: string) => {
+    let fields = { interests: [] as never[], customInterests: [] as string[] }
+    for (let length = 1; length <= text.length; length += 1) {
+      fields = { ...fields, customInterests: parseCommaList(text.slice(0, length)) }
+    }
+    return fields
+  }
+
+  it('does not latch a preset topic passed through while a longer custom interest is typed', () => {
+    const fields = typeInto('Energy transition')
+    expect(resolveInterests(fields.interests, fields.customInterests)).toEqual(['Energy transition'])
+  })
+
+  it('activates the matching preset instead of duplicating it, ignoring case and padding', () => {
+    expect(resolveInterests([], parseCommaList('  eNeRgY  '))).toEqual(['Energy'])
+    expect(resolveInterests(['Markets'], parseCommaList('markets'))).toEqual(['Markets'])
+  })
+
+  it('keeps distinct custom interests alongside selected presets', () => {
+    expect(resolveInterests(['Markets'], ['Space economy', 'Retail'])).toEqual(['Markets', 'Space economy', 'Retail'])
+  })
+
+  it('lets the chip deselect a topic that a typed entry activated', () => {
+    const next = toggleTopicInterest({ interests: [], customInterests: ['energy', 'Space economy'] }, 'Energy')
+    expect(resolveInterests(next.interests, next.customInterests)).toEqual(['Space economy'])
+  })
+
+  it('selects a preset chip that is not active yet', () => {
+    const next = toggleTopicInterest({ interests: [], customInterests: ['Space economy'] }, 'Energy')
+    expect(resolveInterests(next.interests, next.customInterests)).toEqual(['Energy', 'Space economy'])
+  })
+
+  it('sorts a stored profile into preset selections and custom entries', () => {
+    const loaded = loadPreferences(stored({ ...defaultPreferences, interests: ['Markets', 'Space economy'] }))
+    expect(loaded.interests).toEqual(['Markets'])
+    expect(loaded.customInterests).toEqual(['Space economy'])
+    expect(resolveInterests(loaded.interests, loaded.customInterests)).toEqual(['Markets', 'Space economy'])
   })
 })

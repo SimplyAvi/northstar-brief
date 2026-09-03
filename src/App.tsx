@@ -12,14 +12,16 @@ import {
   PREFERENCES_KEY,
   readItem,
   refreshStatus,
+  resolveInterests,
   toggleChoice,
+  toggleTopicInterest,
+  topics,
   updateCadences,
   voiceNames,
   writeItem,
   type Preferences,
 } from './preferences'
 
-const topics = ['AI infrastructure', 'Markets', 'US policy', 'Cybersecurity', 'Energy', 'World affairs']
 const sources = ['Reuters', 'Financial Times', 'Hacker News', 'SEC EDGAR', 'arXiv', 'Fed releases']
 const indicators = ['S&P 500', 'Nasdaq', '10Y Treasury', 'VIX', 'Oil', 'Gold', 'Bitcoin']
 const policyCategories = ['AI regulation', 'Trade & tariffs', 'Interest-rate policy', 'Antitrust', 'Defense & space']
@@ -103,11 +105,12 @@ function CommaListField({ label, name, placeholder, value, onChange }: { label: 
 function PreferencesPanel({ draft, setDraft, onSave, onClose }: { draft: Preferences; setDraft: (preferences: Preferences) => void; onSave: () => void; onClose: () => void }) {
   const panelRef = useDialogFocus<HTMLDivElement>(true)
   const update = <K extends keyof Preferences>(key: K, value: Preferences[K]) => setDraft({ ...draft, [key]: value })
-  const toggle = (key: 'interests' | 'sources' | 'indicators' | 'policyCategories', value: string) => update(key, toggleChoice(draft[key], value))
+  const toggle = (key: 'sources' | 'indicators' | 'policyCategories', value: string) => update(key, toggleChoice(draft[key], value))
+  const activeInterests = new Set(resolveInterests(draft.interests, draft.customInterests))
   return <div className="preferences-panel" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="preferences-title">
     <div className="panel-top"><div><p className="eyebrow">Local profile</p><h2 id="preferences-title">Tune your briefing</h2><p>Changes shape labels and sample cards locally. No accounts or feeds are connected.</p></div><button className="icon-button" onClick={onClose} aria-label="Close preferences and keep local edits">×</button></div>
     <div className="preferences-scroll">
-      <fieldset><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={draft.interests.includes(topic)} onClick={() => toggle('interests', topic)}>{topic}</Chip>)}</div><CommaListField label="Custom interests" name="custom-interests" placeholder="Space, retail, climate..." value={draft.interests.filter((item) => !topics.includes(item))} onChange={(values) => update('interests', [...new Set([...draft.interests.filter((item) => topics.includes(item)), ...values])])} /></fieldset>
+      <fieldset><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={activeInterests.has(topic)} onClick={() => setDraft({ ...draft, ...toggleTopicInterest(draft, topic) })}>{topic}</Chip>)}</div><CommaListField label="Custom interests" name="custom-interests" placeholder="Space, retail, climate..." value={draft.customInterests} onChange={(values) => update('customInterests', values)} /></fieldset>
       <fieldset><legend>Sources</legend><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><CommaListField label="Blocked or low-priority sources" name="blocked-sources" placeholder="Add sources to avoid" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /></fieldset>
       <fieldset><legend>Markets & policy</legend><CommaListField label="Companies and tickers" name="tickers" value={draft.tickers} onChange={(values) => update('tickers', values)} /><div className="minor-label">Market indicators</div><div className="chip-list">{indicators.map((indicator) => <Chip key={indicator} active={draft.indicators.includes(indicator)} onClick={() => toggle('indicators', indicator)}>{indicator}</Chip>)}</div><div className="minor-label">Government & policy categories</div><div className="chip-list">{policyCategories.map((category) => <Chip key={category} active={draft.policyCategories.includes(category)} onClick={() => toggle('policyCategories', category)}>{category}</Chip>)}</div></fieldset>
       <fieldset><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}>{analysisStyles.map((style) => <option key={style}>{style}</option>)}</select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}>{briefingLengths.map((length) => <option key={length}>{length}</option>)}</select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value as Preferences['voiceName'])}>{voiceNames.map((voice) => <option key={voice}>{voice}</option>)}</select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}>{updateCadences.map((cadence) => <option key={cadence}>{cadence}</option>)}</select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min={MONTHLY_BUDGET_MIN} max={MONTHLY_BUDGET_MAX} step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
@@ -182,7 +185,7 @@ export default function App() {
   const openPreferences = () => setShowPreferences(true)
   const matchingHistory = useMemo(() => historyItems.filter((item) => `${item.title} ${item.meta}`.toLowerCase().includes(query.toLowerCase())), [query])
   const personalizedWatchlist = useMemo(() => buildWatchlist(preferences.tickers), [preferences.tickers])
-  const focusTopics = preferences.interests.slice(0, 2).join(' · ') || 'your saved interests'
+  const focusTopics = resolveInterests(preferences.interests, preferences.customInterests).slice(0, 2).join(' · ') || 'your saved interests'
   const minutes = { Quick: '2 min', Balanced: '6 min', Deep: '10 min' }[preferences.briefingLength]
   const personalizedSynopsis = `${morningSynopsis} This ${preferences.briefingLength.toLowerCase()} ${preferences.analysisStyle.toLowerCase()} sample brief emphasizes ${focusTopics}.`
 

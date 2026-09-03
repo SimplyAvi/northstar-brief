@@ -2,14 +2,17 @@ export const briefingLengths = ['Quick', 'Balanced', 'Deep'] as const
 export const analysisStyles = ['Signal first', 'Contrarian', 'Contextual'] as const
 export const updateCadences = ['Morning only', 'Morning + hourly check', 'Manual only'] as const
 export const voiceNames = ['System default', 'Warm narrator', 'Clear analyst'] as const
+export const topics = ['AI infrastructure', 'Markets', 'US policy', 'Cybersecurity', 'Energy', 'World affairs'] as const
 
 export type BriefingLength = (typeof briefingLengths)[number]
 export type AnalysisStyle = (typeof analysisStyles)[number]
 export type UpdateCadence = (typeof updateCadences)[number]
 export type VoiceName = (typeof voiceNames)[number]
+export type Topic = (typeof topics)[number]
 
 export interface Preferences {
-  interests: string[]
+  interests: Topic[]
+  customInterests: string[]
   sources: string[]
   blockedSources: string[]
   tickers: string[]
@@ -32,6 +35,7 @@ export const MONTHLY_BUDGET_MAX = 20
 
 export const defaultPreferences: Preferences = {
   interests: ['AI infrastructure', 'Markets', 'US policy'],
+  customInterests: [],
   sources: ['Reuters', 'Financial Times', 'Hacker News'],
   blockedSources: [],
   tickers: ['NVDA', 'MSFT', 'SPY'],
@@ -48,6 +52,32 @@ export const defaultPreferences: Preferences = {
 
 export function toggleChoice(values: string[], value: string): string[] {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value]
+}
+
+export function matchTopic(value: string): Topic | undefined {
+  const needle = value.trim().toLowerCase()
+  return topics.find((topic) => topic.toLowerCase() === needle)
+}
+
+export function resolveInterests(interests: string[], customInterests: string[]): string[] {
+  const resolved: string[] = []
+  for (const value of [...interests, ...customInterests]) {
+    const entry = matchTopic(value) ?? value.trim()
+    if (entry && !resolved.includes(entry)) resolved.push(entry)
+  }
+  return resolved
+}
+
+type InterestFields = Pick<Preferences, 'interests' | 'customInterests'>
+
+export function toggleTopicInterest(current: InterestFields, topic: Topic): InterestFields {
+  if (!resolveInterests(current.interests, current.customInterests).includes(topic)) {
+    return { interests: [...current.interests, topic], customInterests: current.customInterests }
+  }
+  return {
+    interests: current.interests.filter((item) => matchTopic(item) !== topic),
+    customInterests: current.customInterests.filter((item) => matchTopic(item) !== topic),
+  }
 }
 
 export function parseCommaList(value: string): string[] {
@@ -75,8 +105,11 @@ function budget(value: unknown, fallback: number): number {
 export function normalizePreferences(value: unknown): Preferences {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return defaultPreferences
   const record = value as Record<string, unknown>
+  const storedInterests = stringList(record.interests, defaultPreferences.interests)
+  const storedCustomInterests = stringList(record.customInterests, defaultPreferences.customInterests)
   return {
-    interests: stringList(record.interests, defaultPreferences.interests),
+    interests: [...new Set(storedInterests.map(matchTopic).filter((topic): topic is Topic => Boolean(topic)))],
+    customInterests: [...new Set([...storedInterests.filter((item) => !matchTopic(item)), ...storedCustomInterests])],
     sources: stringList(record.sources, defaultPreferences.sources),
     blockedSources: stringList(record.blockedSources, defaultPreferences.blockedSources),
     tickers: stringList(record.tickers, defaultPreferences.tickers),
