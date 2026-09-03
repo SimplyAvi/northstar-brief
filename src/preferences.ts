@@ -1,6 +1,10 @@
-export type BriefingLength = 'Quick' | 'Balanced' | 'Deep'
-export type AnalysisStyle = 'Signal first' | 'Contrarian' | 'Contextual'
-export type UpdateCadence = 'Morning only' | 'Morning + hourly check' | 'Manual only'
+export const briefingLengths = ['Quick', 'Balanced', 'Deep'] as const
+export const analysisStyles = ['Signal first', 'Contrarian', 'Contextual'] as const
+export const updateCadences = ['Morning only', 'Morning + hourly check', 'Manual only'] as const
+
+export type BriefingLength = (typeof briefingLengths)[number]
+export type AnalysisStyle = (typeof analysisStyles)[number]
+export type UpdateCadence = (typeof updateCadences)[number]
 
 export interface Preferences {
   interests: string[]
@@ -19,6 +23,10 @@ export interface Preferences {
 }
 
 export const PREFERENCES_KEY = 'northstar-brief-preferences'
+export const ONBOARDED_KEY = 'northstar-brief-onboarded'
+
+export const MONTHLY_BUDGET_MIN = 0
+export const MONTHLY_BUDGET_MAX = 20
 
 export const defaultPreferences: Preferences = {
   interests: ['AI infrastructure', 'Markets', 'US policy'],
@@ -44,11 +52,42 @@ export function parseCommaList(value: string): string[] {
   return [...new Set(value.split(',').map((item) => item.trim()).filter(Boolean))]
 }
 
-export function isPreferences(value: unknown): value is Preferences {
-  if (!value || typeof value !== 'object') return false
+function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback
+}
+
+function stringList(value: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(value)) return fallback
+  return [...new Set(value.filter((item): item is string => typeof item === 'string').map((item) => item.trim()).filter(Boolean))]
+}
+
+function flag(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback
+}
+
+function budget(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.min(MONTHLY_BUDGET_MAX, Math.max(MONTHLY_BUDGET_MIN, value))
+}
+
+export function normalizePreferences(value: unknown): Preferences {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return defaultPreferences
   const record = value as Record<string, unknown>
-  return Array.isArray(record.interests) && Array.isArray(record.sources) && Array.isArray(record.tickers)
-    && typeof record.monthlyBudget === 'number' && typeof record.updateCadence === 'string'
+  return {
+    interests: stringList(record.interests, defaultPreferences.interests),
+    sources: stringList(record.sources, defaultPreferences.sources),
+    blockedSources: stringList(record.blockedSources, defaultPreferences.blockedSources),
+    tickers: stringList(record.tickers, defaultPreferences.tickers),
+    indicators: stringList(record.indicators, defaultPreferences.indicators),
+    policyCategories: stringList(record.policyCategories, defaultPreferences.policyCategories),
+    analysisStyle: oneOf(analysisStyles, record.analysisStyle, defaultPreferences.analysisStyle),
+    briefingLength: oneOf(briefingLengths, record.briefingLength, defaultPreferences.briefingLength),
+    voiceName: typeof record.voiceName === 'string' && record.voiceName.trim() ? record.voiceName : defaultPreferences.voiceName,
+    updateCadence: oneOf(updateCadences, record.updateCadence, defaultPreferences.updateCadence),
+    calendarAllowed: flag(record.calendarAllowed, defaultPreferences.calendarAllowed),
+    emailAllowed: flag(record.emailAllowed, defaultPreferences.emailAllowed),
+    monthlyBudget: budget(record.monthlyBudget, defaultPreferences.monthlyBudget),
+  }
 }
 
 export function loadPreferences(storage: Pick<Storage, 'getItem'> | undefined): Preferences {
@@ -56,8 +95,7 @@ export function loadPreferences(storage: Pick<Storage, 'getItem'> | undefined): 
   try {
     const stored = storage.getItem(PREFERENCES_KEY)
     if (!stored) return defaultPreferences
-    const parsed: unknown = JSON.parse(stored)
-    return isPreferences(parsed) ? { ...defaultPreferences, ...parsed } : defaultPreferences
+    return normalizePreferences(JSON.parse(stored) as unknown)
   } catch {
     return defaultPreferences
   }

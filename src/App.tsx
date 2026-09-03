@@ -1,11 +1,52 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dayPlan, historyItems, marketRows, morningSynopsis, technologyItems, watchlist, worldItems } from './data'
-import { defaultPreferences, loadPreferences, parseCommaList, refreshStatus, toggleChoice, type Preferences } from './preferences'
+import {
+  analysisStyles,
+  briefingLengths,
+  loadPreferences,
+  MONTHLY_BUDGET_MAX,
+  MONTHLY_BUDGET_MIN,
+  ONBOARDED_KEY,
+  parseCommaList,
+  PREFERENCES_KEY,
+  refreshStatus,
+  toggleChoice,
+  updateCadences,
+  type Preferences,
+} from './preferences'
 
 const topics = ['AI infrastructure', 'Markets', 'US policy', 'Cybersecurity', 'Energy', 'World affairs']
 const sources = ['Reuters', 'Financial Times', 'Hacker News', 'SEC EDGAR', 'arXiv', 'Fed releases']
 const indicators = ['S&P 500', 'Nasdaq', '10Y Treasury', 'VIX', 'Oil', 'Gold', 'Bitcoin']
 const policyCategories = ['AI regulation', 'Trade & tariffs', 'Interest-rate policy', 'Antitrust', 'Defense & space']
+const voiceNames = ['System default', 'Warm narrator', 'Clear analyst']
+
+const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function useDialogFocus<T extends HTMLElement>(trapFocus: boolean) {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    const node = ref.current
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const restore = () => previous?.focus()
+    const focusable = () => Array.from(node?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])
+    node?.focus()
+    if (!trapFocus) return restore
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !node) return
+      const items = focusable()
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (!first || !last) { event.preventDefault(); node.focus(); return }
+      if (event.shiftKey && (active === first || active === node || !node.contains(active))) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && (active === last || !node.contains(active))) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => { document.removeEventListener('keydown', onKeyDown); restore() }
+  }, [trapFocus])
+  return ref
+}
 
 type IconName = 'spark' | 'volume' | 'stop' | 'refresh' | 'history' | 'settings' | 'search' | 'arrow' | 'calendar' | 'mail' | 'check'
 
@@ -34,26 +75,48 @@ function Chip({ children, active, onClick }: { children: React.ReactNode; active
   return <button type="button" className={`chip${active ? ' active' : ''}`} onClick={onClick} aria-pressed={active}>{children}</button>
 }
 
+function CommaListField({ label, name, placeholder, value, onChange }: { label: string; name: string; placeholder?: string; value: string[]; onChange: (values: string[]) => void }) {
+  const canonical = value.join(', ')
+  const [text, setText] = useState(canonical)
+  useEffect(() => {
+    setText((current) => (parseCommaList(current).join(', ') === canonical ? current : canonical))
+  }, [canonical])
+  return <label className="field">
+    <span>{label}</span>
+    <input name={name} value={text} placeholder={placeholder} onChange={(event) => { setText(event.target.value); onChange(parseCommaList(event.target.value)) }} onBlur={() => setText(canonical)} />
+  </label>
+}
+
 function PreferencesPanel({ draft, setDraft, onSave, onClose }: { draft: Preferences; setDraft: (preferences: Preferences) => void; onSave: () => void; onClose: () => void }) {
+  const panelRef = useDialogFocus<HTMLDivElement>(true)
   const update = <K extends keyof Preferences>(key: K, value: Preferences[K]) => setDraft({ ...draft, [key]: value })
   const toggle = (key: 'interests' | 'sources' | 'indicators' | 'policyCategories', value: string) => update(key, toggleChoice(draft[key], value))
-  return <div className="preferences-panel" role="dialog" aria-modal="true" aria-labelledby="preferences-title">
+  return <div className="preferences-panel" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="preferences-title">
     <div className="panel-top"><div><p className="eyebrow">Local profile</p><h2 id="preferences-title">Tune your briefing</h2><p>Saved only in this browser for this prototype.</p></div><button className="icon-button" onClick={onClose} aria-label="Close preferences">×</button></div>
     <div className="preferences-scroll">
-      <fieldset><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={draft.interests.includes(topic)} onClick={() => toggle('interests', topic)}>{topic}</Chip>)}</div><label className="field"><span>Custom interests</span><input name="custom-interests" value={draft.interests.filter((item) => !topics.includes(item)).join(', ')} onChange={(e) => update('interests', [...draft.interests.filter((item) => topics.includes(item)), ...parseCommaList(e.target.value)])} placeholder="Space, retail, climate..." /></label></fieldset>
-      <fieldset><legend>Sources</legend><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><label className="field"><span>Blocked or low-priority sources</span><input name="blocked-sources" value={draft.blockedSources.join(', ')} onChange={(e) => update('blockedSources', parseCommaList(e.target.value))} placeholder="Add sources to avoid" /></label></fieldset>
-      <fieldset><legend>Markets & policy</legend><label className="field"><span>Companies and tickers</span><input name="tickers" value={draft.tickers.join(', ')} onChange={(e) => update('tickers', parseCommaList(e.target.value))} /></label><div className="minor-label">Market indicators</div><div className="chip-list">{indicators.map((indicator) => <Chip key={indicator} active={draft.indicators.includes(indicator)} onClick={() => toggle('indicators', indicator)}>{indicator}</Chip>)}</div><div className="minor-label">Government & policy categories</div><div className="chip-list">{policyCategories.map((category) => <Chip key={category} active={draft.policyCategories.includes(category)} onClick={() => toggle('policyCategories', category)}>{category}</Chip>)}</div></fieldset>
-      <fieldset><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}><option>Signal first</option><option>Contrarian</option><option>Contextual</option></select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}><option>Quick</option><option>Balanced</option><option>Deep</option></select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value)}><option>System default</option><option>Warm narrator</option><option>Clear analyst</option></select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}><option>Morning only</option><option>Morning + hourly check</option><option>Manual only</option></select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min="0" max="20" step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
+      <fieldset><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={draft.interests.includes(topic)} onClick={() => toggle('interests', topic)}>{topic}</Chip>)}</div><CommaListField label="Custom interests" name="custom-interests" placeholder="Space, retail, climate..." value={draft.interests.filter((item) => !topics.includes(item))} onChange={(values) => update('interests', [...draft.interests.filter((item) => topics.includes(item)), ...values])} /></fieldset>
+      <fieldset><legend>Sources</legend><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><CommaListField label="Blocked or low-priority sources" name="blocked-sources" placeholder="Add sources to avoid" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /></fieldset>
+      <fieldset><legend>Markets & policy</legend><CommaListField label="Companies and tickers" name="tickers" value={draft.tickers} onChange={(values) => update('tickers', values)} /><div className="minor-label">Market indicators</div><div className="chip-list">{indicators.map((indicator) => <Chip key={indicator} active={draft.indicators.includes(indicator)} onClick={() => toggle('indicators', indicator)}>{indicator}</Chip>)}</div><div className="minor-label">Government & policy categories</div><div className="chip-list">{policyCategories.map((category) => <Chip key={category} active={draft.policyCategories.includes(category)} onClick={() => toggle('policyCategories', category)}>{category}</Chip>)}</div></fieldset>
+      <fieldset><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}>{analysisStyles.map((style) => <option key={style}>{style}</option>)}</select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}>{briefingLengths.map((length) => <option key={length}>{length}</option>)}</select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value)}>{voiceNames.map((voice) => <option key={voice}>{voice}</option>)}</select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}>{updateCadences.map((cadence) => <option key={cadence}>{cadence}</option>)}</select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min={MONTHLY_BUDGET_MIN} max={MONTHLY_BUDGET_MAX} step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
       <fieldset><legend>Private integrations</legend><label className="permission"><input name="calendar-allowed" type="checkbox" checked={draft.calendarAllowed} onChange={(e) => update('calendarAllowed', e.target.checked)} /><Icon name="calendar" /><span><strong>Calendar access</strong><small>Prototype only - no calendar is connected.</small></span></label><label className="permission"><input name="email-allowed" type="checkbox" checked={draft.emailAllowed} onChange={(e) => update('emailAllowed', e.target.checked)} /><Icon name="mail" /><span><strong>Email access</strong><small>Prototype only - no email is connected.</small></span></label></fieldset>
     </div>
     <div className="panel-actions"><button className="secondary-button" onClick={onClose}>Keep editing later</button><button className="primary-button" onClick={onSave}><Icon name="check" />Save local profile</button></div>
   </div>
 }
 
+function HistoryDrawer({ items, query, onClose, onRead }: { items: typeof historyItems; query: string; onClose: () => void; onRead: (title: string) => void }) {
+  const drawerRef = useDialogFocus<HTMLElement>(false)
+  return <aside className="history-drawer" ref={drawerRef} tabIndex={-1} role="dialog" aria-labelledby="history-title">
+    <div className="panel-top"><div><p className="eyebrow">Archive</p><h2 id="history-title">Briefing history</h2></div><button className="icon-button" onClick={onClose} aria-label="Close history">×</button></div>
+    <p className="drawer-note">Local sample results. Search is filtered from the desk search box.</p>
+    <div className="history-list">{items.length ? items.map((item) => <button className="history-item" onClick={() => onRead(item.title)} key={item.title}><span>{item.date}</span><strong>{item.title}</strong><small>{item.meta}</small></button>) : <p className="empty">No local history matches “{query}”.</p>}</div>
+  </aside>
+}
+
 export default function App() {
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences(typeof window === 'undefined' ? undefined : window.localStorage))
   const [draft, setDraft] = useState(preferences)
-  const [showPreferences, setShowPreferences] = useState(() => typeof window !== 'undefined' && !window.localStorage.getItem('northstar-brief-onboarded'))
+  const [showPreferences, setShowPreferences] = useState(() => typeof window !== 'undefined' && !window.localStorage.getItem(ONBOARDED_KEY))
   const [historyOpen, setHistoryOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [lastUpdated, setLastUpdated] = useState(new Date())
@@ -89,22 +152,23 @@ export default function App() {
     else if (speechState === 'paused') { window.speechSynthesis.resume(); setSpeechState('speaking') }
   }
   const refresh = () => { setRefreshing(true); window.setTimeout(() => { setLastUpdated(new Date()); setRefreshing(false) }, 650) }
-  const savePreferences = () => { setPreferences(draft); window.localStorage.setItem('northstar-brief-preferences', JSON.stringify(draft)); window.localStorage.setItem('northstar-brief-onboarded', 'true'); setShowPreferences(false) }
+  const savePreferences = () => { setPreferences(draft); window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify(draft)); window.localStorage.setItem(ONBOARDED_KEY, 'true'); setShowPreferences(false) }
+  const openPreferences = () => { setDraft(preferences); setShowPreferences(true) }
   const matchingHistory = useMemo(() => historyItems.filter((item) => `${item.title} ${item.meta}`.toLowerCase().includes(query.toLowerCase())), [query])
   const visibleHistory = query ? matchingHistory : historyItems
 
   return <div className="app-shell">
-    <aside className="rail" aria-label="Primary navigation"><a className="brand" href="#top" aria-label="Northstar Brief home"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>northstar</span></a><nav><a className="nav-item active" href="#brief"><span className="nav-dot" />Morning brief</a><a className="nav-item" href="#markets">Markets</a><a className="nav-item" href="#technology">Technology</a><a className="nav-item" href="#world">World</a><a className="nav-item" href="#plan">Day plan</a></nav><div className="rail-footer"><button className="nav-item button-link" onClick={() => { setDraft(preferences); setShowPreferences(true) }}><Icon name="settings" size={16} />Preferences</button><p className="local-status"><span /> Local prototype<br /><small>Sample data only</small></p></div></aside>
+    <aside className="rail" aria-label="Primary navigation"><a className="brand" href="#top" aria-label="Northstar Brief home"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>northstar</span></a><nav><a className="nav-item active" href="#brief"><span className="nav-dot" />Morning brief</a><a className="nav-item" href="#markets">Markets</a><a className="nav-item" href="#technology">Technology</a><a className="nav-item" href="#world">World</a><a className="nav-item" href="#plan">Day plan</a></nav><div className="rail-footer"><button className="nav-item button-link" onClick={openPreferences}><Icon name="settings" size={16} />Preferences</button><p className="local-status"><span /> Local prototype<br /><small>Sample data only</small></p></div></aside>
     <main id="top">
       <header className="topbar"><div className="date-block"><p>Wednesday · September 3</p><span>YOUR INTELLIGENCE DESK</span></div><label className="search-box"><Icon name="search" size={17} /><input name="history-search" ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ask Northstar anything..." aria-label="Search local briefing history" /><kbd>⌘ K</kbd></label><div className="top-actions"><button className="icon-button" onClick={() => setHistoryOpen(true)} aria-label="Open briefing history"><Icon name="history" /></button><button className="refresh-button" onClick={refresh} disabled={refreshing}><Icon name="refresh" /><span>{refreshing ? 'Refreshing sample brief...' : 'Refresh latest'}</span></button></div></header>
-      <div className="status-line"><span className="status-signal" />{refreshStatus(preferences.updateCadence, lastUpdated)}<button onClick={() => { setDraft(preferences); setShowPreferences(true) }}>Configure automation <Icon name="arrow" size={14} /></button></div>
+      <div className="status-line"><span className="status-signal" />{refreshStatus(preferences.updateCadence, lastUpdated)}<button onClick={openPreferences}>Configure automation <Icon name="arrow" size={14} /></button></div>
       <section id="brief" className="hero-grid"><div className="hero-copy"><p className="eyebrow">Morning synopsis</p><h1>Find the signal<br /><em>before the noise.</em></h1><p className="synopsis">{morningSynopsis}</p><div className="listen-row"><button className="primary-button" onClick={() => speak(morningSynopsis)}><Icon name="volume" />Listen to quick brief</button>{speechState === 'speaking' || speechState === 'paused' ? <><button className="secondary-button compact" onClick={togglePause}>{speechState === 'paused' ? 'Resume' : 'Pause'}</button><button className="secondary-button compact" onClick={stopSpeech}><Icon name="stop" />Stop</button></> : null}<span className={`speech-status ${speechState}`}>{speechState === 'unsupported' ? 'Speech is unavailable in this browser.' : speechState === 'speaking' ? 'Now reading' : speechState === 'paused' ? 'Paused' : '6 min · voice ready'}</span></div></div><div className="orb-panel" aria-label="Animated voice focal point"><div className={`orb ${speechState === 'speaking' ? 'speaking' : ''}`}><div className="orb-core"><Icon name="spark" size={28} /></div><span className="orb-ring ring-one" /><span className="orb-ring ring-two" /></div><div className="waveform" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--delay': `${i * 45}ms`, '--height': `${18 + ((i * 17) % 42)}px` } as React.CSSProperties} />)}</div><p>{speechState === 'speaking' ? 'Northstar is reading your brief' : 'Your brief is ready when you are'}</p></div></section>
       <section id="markets" className="dashboard-section"><SectionHeader eyebrow="Overnight pricing" title="Market pulse" action={<button className="text-button" onClick={() => speak('Market pulse. ' + marketRows.map((row) => `${row.label} ${row.value}, ${row.change}`).join('. '))}>Read section <Icon name="volume" size={15} /></button>} /><div className="metric-grid">{marketRows.map((row) => <article key={row.label} className="metric-card"><p>{row.label}</p><strong>{row.value}</strong><span className={row.tone}>{row.change}</span></article>)}</div></section>
       <div className="content-grid"><section id="technology" className="content-card tech-card"><SectionHeader eyebrow="Technology & AI" title="What is changing" action={<button className="text-button" onClick={() => speak(technologyItems.map((item) => item.title).join('. '))}>Read <Icon name="volume" size={15} /></button>} />{technologyItems.map((item) => <article className="signal-item" key={item.title}><div><span className="tag">{item.tag}</span><h3>{item.title}</h3><p>{item.detail}</p></div><button className="mini-read" onClick={() => speak(`${item.title}. ${item.detail}`)} aria-label={`Read ${item.title}`}><Icon name="volume" size={15} /></button><small>{item.source}</small></article>)}</section><section id="world" className="content-card"><SectionHeader eyebrow="World events" title="The external picture" action={<span className="live-label"><i /> Curated sample</span>} />{worldItems.map((item) => <article className="world-item" key={item.region}><span>{item.region}</span><div><h3>{item.title}</h3><p>{item.detail}</p></div></article>)}</section></div>
       <div className="lower-grid"><section id="plan" className="content-card plan-card"><SectionHeader eyebrow="Today" title="Day plan" />{dayPlan.map((item) => <article className="plan-item" key={item.time}><time>{item.time}</time><span className={`plan-marker ${item.kind}`} /><div><h3>{item.title}</h3><p>{item.note}</p></div></article>)}<button className="text-button bottom-action">Open calendar setup <Icon name="arrow" size={15} /></button></section><section className="content-card watch-card"><SectionHeader eyebrow="Analysis watchlist" title="Your names" action={<button className="text-button" onClick={() => setHistoryOpen(true)}>Open analysis <Icon name="arrow" size={15} /></button>} />{watchlist.map((item) => <article className="watch-item" key={item.ticker}><div className="ticker">{item.ticker}</div><strong>{item.price}</strong><span className="up">{item.change}</span><p>{item.note}</p></article>)}</section></div>
       <footer><span>Northstar Brief is running in local prototype mode.</span><span>No external feeds, calendar, email, or background jobs are connected.</span></footer>
     </main>
-    {historyOpen && <aside className="history-drawer" role="dialog" aria-modal="true" aria-labelledby="history-title"><div className="panel-top"><div><p className="eyebrow">Archive</p><h2 id="history-title">Briefing history</h2></div><button className="icon-button" onClick={() => setHistoryOpen(false)} aria-label="Close history">×</button></div><p className="drawer-note">Local sample results. Search is filtered from the desk search box.</p><div className="history-list">{visibleHistory.length ? visibleHistory.map((item) => <button className="history-item" onClick={() => speak(item.title)} key={item.title}><span>{item.date}</span><strong>{item.title}</strong><small>{item.meta}</small></button>) : <p className="empty">No local history matches “{query}”.</p>}</div></aside>}
+    {historyOpen && <HistoryDrawer items={visibleHistory} query={query} onClose={() => setHistoryOpen(false)} onRead={speak} />}
     {showPreferences && <div className="dialog-backdrop"><PreferencesPanel draft={draft} setDraft={setDraft} onSave={savePreferences} onClose={() => setShowPreferences(false)} /></div>}
   </div>
 }
