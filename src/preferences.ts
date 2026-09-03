@@ -90,11 +90,39 @@ export function normalizePreferences(value: unknown): Preferences {
   }
 }
 
-export function loadPreferences(storage: Pick<Storage, 'getItem'> | undefined): Preferences {
-  if (!storage) return defaultPreferences
+export type ReadableStorage = Pick<Storage, 'getItem'>
+export type WritableStorage = Pick<Storage, 'setItem'>
+
+export function browserStorage(): Storage | undefined {
   try {
-    const stored = storage.getItem(PREFERENCES_KEY)
-    if (!stored) return defaultPreferences
+    return typeof window === 'undefined' ? undefined : (window.localStorage ?? undefined)
+  } catch {
+    return undefined
+  }
+}
+
+export function readItem(storage: ReadableStorage | undefined, key: string): string | null {
+  try {
+    return storage?.getItem(key) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function writeItem(storage: WritableStorage | undefined, key: string, value: string): boolean {
+  if (!storage) return false
+  try {
+    storage.setItem(key, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function loadPreferences(storage: ReadableStorage | undefined): Preferences {
+  const stored = readItem(storage, PREFERENCES_KEY)
+  if (!stored) return defaultPreferences
+  try {
     return normalizePreferences(JSON.parse(stored) as unknown)
   } catch {
     return defaultPreferences

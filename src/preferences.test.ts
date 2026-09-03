@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
+  browserStorage,
   defaultPreferences,
   loadPreferences,
   MONTHLY_BUDGET_MAX,
   MONTHLY_BUDGET_MIN,
   normalizePreferences,
   parseCommaList,
+  readItem,
   refreshStatus,
   toggleChoice,
   updateCadences,
+  writeItem,
   type Preferences,
 } from './preferences'
 
@@ -122,5 +125,33 @@ describe('normalizePreferences', () => {
     for (const payload of [null, 42, 'text', ['a'], true]) {
       expect(normalizePreferences(payload)).toEqual(defaultPreferences)
     }
+  })
+})
+
+describe('storage guards', () => {
+  const throwing = {
+    getItem: () => { throw new DOMException('access denied', 'SecurityError') },
+    setItem: () => { throw new DOMException('quota exceeded', 'QuotaExceededError') },
+  }
+
+  it('reports no stored value instead of throwing when reads are blocked', () => {
+    expect(readItem(throwing, 'any-key')).toBeNull()
+    expect(readItem(undefined, 'any-key')).toBeNull()
+  })
+
+  it('keeps the app loadable when the storage read throws', () => {
+    expect(loadPreferences(throwing)).toEqual(defaultPreferences)
+  })
+
+  it('reports whether a write actually persisted', () => {
+    const written: Record<string, string> = {}
+    expect(writeItem({ setItem: (key: string, value: string) => { written[key] = value } }, 'k', 'v')).toBe(true)
+    expect(written).toEqual({ k: 'v' })
+    expect(writeItem(throwing, 'k', 'v')).toBe(false)
+    expect(writeItem(undefined, 'k', 'v')).toBe(false)
+  })
+
+  it('yields no storage when there is no window to read it from', () => {
+    expect(browserStorage()).toBeUndefined()
   })
 })
