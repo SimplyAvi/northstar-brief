@@ -1,10 +1,19 @@
 # Northstar Brief
 
-Northstar Brief is a planned local-first Jarvis-style morning intelligence desk.
-It should give a polished animated dashboard, spoken daily briefing, searchable briefing history, and personalized analysis across markets, technology, world events, calendar, email, and selected personal topics.
+Northstar Brief is a local-first Jarvis-style morning intelligence desk in active development.
+The current front-end prototype demonstrates the planned dashboard experience with local sample data; the broader intelligence, storage, and integration system remains planned.
 
 The project avoids Home Assistant and avoids Claude lock-in.
 All required runtime building blocks should be open source, and paid APIs should be optional rather than required.
+
+## Run locally
+
+```bash
+npm ci
+npm run dev
+```
+
+The development server prints the local URL to open. The prototype requires no secrets or external services. Run `npm run lint` for the configured TypeScript static check and `npm test` for the pure state and preference test suite.
 
 ## Why this name
 
@@ -404,5 +413,6 @@ GitHub projects to inspect for UI inspiration:
 
 ## Current status
 
-This repository currently contains the product README and requirements only.
-Implementation has not started yet.
+This repository contains a TypeScript, React, and Vite front-end MVP. It provides the responsive dark dashboard, local first-run preferences, sample-content personalization, watchlist and history views, local history filtering, manual sample refresh status, and browser SpeechSynthesis read-aloud controls. Preferences persist in browser storage when available.
+
+All news, market, history, and day-plan content is bundled sample data. Search only filters that local history, manual refresh only updates the displayed local timestamp, and cadence selections do not run background jobs. No live feeds, generated answers, model calls, accounts, calendar, or email integrations are connected. The ingestion, database, model, automation, and personal-integration milestones remain future work.
