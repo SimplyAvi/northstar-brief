@@ -11,6 +11,7 @@ import {
   refreshStatus,
   toggleChoice,
   updateCadences,
+  voiceNames,
   writeItem,
   type Preferences,
 } from './preferences'
@@ -69,6 +70,12 @@ describe('normalizePreferences', () => {
     expect(loaded.tickers).toEqual(['NVDA', 'MSFT'])
     expect(loaded.interests).toEqual(defaultPreferences.interests)
     expect(() => loaded.blockedSources.join(', ')).not.toThrow()
+  })
+
+  it('rejects a voice the preferences panel cannot offer', () => {
+    const loaded = loadPreferences(stored({ ...defaultPreferences, voiceName: 'Samantha' }))
+    expect(voiceNames).toContain(loaded.voiceName)
+    expect(loaded.voiceName).toBe(defaultPreferences.voiceName)
   })
 
   it('rejects invalid enum, boolean, and voice values per field while keeping valid neighbours', () => {

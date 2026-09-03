@@ -14,6 +14,7 @@ import {
   refreshStatus,
   toggleChoice,
   updateCadences,
+  voiceNames,
   writeItem,
   type Preferences,
 } from './preferences'
@@ -22,7 +23,13 @@ const topics = ['AI infrastructure', 'Markets', 'US policy', 'Cybersecurity', 'E
 const sources = ['Reuters', 'Financial Times', 'Hacker News', 'SEC EDGAR', 'arXiv', 'Fed releases']
 const indicators = ['S&P 500', 'Nasdaq', '10Y Treasury', 'VIX', 'Oil', 'Gold', 'Bitcoin']
 const policyCategories = ['AI regulation', 'Trade & tariffs', 'Interest-rate policy', 'Antitrust', 'Defense & space']
-const voiceNames = ['System default', 'Warm narrator', 'Clear analyst']
+
+function resetSpeechSynthesis() {
+  const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis
+  if (!synth) return
+  synth.cancel()
+  synth.resume()
+}
 
 const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -103,7 +110,7 @@ function PreferencesPanel({ draft, setDraft, onSave, onClose }: { draft: Prefere
       <fieldset><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={draft.interests.includes(topic)} onClick={() => toggle('interests', topic)}>{topic}</Chip>)}</div><CommaListField label="Custom interests" name="custom-interests" placeholder="Space, retail, climate..." value={draft.interests.filter((item) => !topics.includes(item))} onChange={(values) => update('interests', [...new Set([...draft.interests.filter((item) => topics.includes(item)), ...values])])} /></fieldset>
       <fieldset><legend>Sources</legend><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><CommaListField label="Blocked or low-priority sources" name="blocked-sources" placeholder="Add sources to avoid" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /></fieldset>
       <fieldset><legend>Markets & policy</legend><CommaListField label="Companies and tickers" name="tickers" value={draft.tickers} onChange={(values) => update('tickers', values)} /><div className="minor-label">Market indicators</div><div className="chip-list">{indicators.map((indicator) => <Chip key={indicator} active={draft.indicators.includes(indicator)} onClick={() => toggle('indicators', indicator)}>{indicator}</Chip>)}</div><div className="minor-label">Government & policy categories</div><div className="chip-list">{policyCategories.map((category) => <Chip key={category} active={draft.policyCategories.includes(category)} onClick={() => toggle('policyCategories', category)}>{category}</Chip>)}</div></fieldset>
-      <fieldset><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}>{analysisStyles.map((style) => <option key={style}>{style}</option>)}</select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}>{briefingLengths.map((length) => <option key={length}>{length}</option>)}</select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value)}>{voiceNames.map((voice) => <option key={voice}>{voice}</option>)}</select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}>{updateCadences.map((cadence) => <option key={cadence}>{cadence}</option>)}</select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min={MONTHLY_BUDGET_MIN} max={MONTHLY_BUDGET_MAX} step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
+      <fieldset><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}>{analysisStyles.map((style) => <option key={style}>{style}</option>)}</select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}>{briefingLengths.map((length) => <option key={length}>{length}</option>)}</select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value as Preferences['voiceName'])}>{voiceNames.map((voice) => <option key={voice}>{voice}</option>)}</select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}>{updateCadences.map((cadence) => <option key={cadence}>{cadence}</option>)}</select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min={MONTHLY_BUDGET_MIN} max={MONTHLY_BUDGET_MAX} step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
       <fieldset><legend>Private integrations</legend><label className="permission"><input name="calendar-allowed" type="checkbox" checked={draft.calendarAllowed} onChange={(e) => update('calendarAllowed', e.target.checked)} /><Icon name="calendar" /><span><strong>Calendar access</strong><small>Prototype only - no calendar is connected.</small></span></label><label className="permission"><input name="email-allowed" type="checkbox" checked={draft.emailAllowed} onChange={(e) => update('emailAllowed', e.target.checked)} /><Icon name="mail" /><span><strong>Email access</strong><small>Prototype only - no email is connected.</small></span></label></fieldset>
     </div>
     <div className="panel-actions"><button className="secondary-button" onClick={onClose}>Keep editing later</button><button className="primary-button" onClick={onSave}><Icon name="check" />Save local profile</button></div>
@@ -142,11 +149,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  useEffect(() => () => window.speechSynthesis?.cancel(), [])
+  useEffect(() => resetSpeechSynthesis, [])
 
   const speak = (text: string) => {
     if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { setSpeechState('unsupported'); return }
-    window.speechSynthesis.cancel()
+    resetSpeechSynthesis()
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.rate = 0.94
     const preference = preferences.voiceName.toLowerCase()
@@ -159,7 +166,7 @@ export default function App() {
     window.speechSynthesis.speak(utterance)
     setSpeechState('speaking')
   }
-  const stopSpeech = () => { activeUtterance.current = null; window.speechSynthesis?.cancel(); setSpeechState('idle') }
+  const stopSpeech = () => { activeUtterance.current = null; resetSpeechSynthesis(); setSpeechState('idle') }
   const togglePause = () => {
     if (!window.speechSynthesis) return
     if (speechState === 'speaking') { window.speechSynthesis.pause(); setSpeechState('paused') }

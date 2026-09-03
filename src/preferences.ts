@@ -1,10 +1,12 @@
 export const briefingLengths = ['Quick', 'Balanced', 'Deep'] as const
 export const analysisStyles = ['Signal first', 'Contrarian', 'Contextual'] as const
 export const updateCadences = ['Morning only', 'Morning + hourly check', 'Manual only'] as const
+export const voiceNames = ['System default', 'Warm narrator', 'Clear analyst'] as const
 
 export type BriefingLength = (typeof briefingLengths)[number]
 export type AnalysisStyle = (typeof analysisStyles)[number]
 export type UpdateCadence = (typeof updateCadences)[number]
+export type VoiceName = (typeof voiceNames)[number]
 
 export interface Preferences {
   interests: string[]
@@ -15,7 +17,7 @@ export interface Preferences {
   policyCategories: string[]
   analysisStyle: AnalysisStyle
   briefingLength: BriefingLength
-  voiceName: string
+  voiceName: VoiceName
   updateCadence: UpdateCadence
   calendarAllowed: boolean
   emailAllowed: boolean
@@ -82,7 +84,7 @@ export function normalizePreferences(value: unknown): Preferences {
     policyCategories: stringList(record.policyCategories, defaultPreferences.policyCategories),
     analysisStyle: oneOf(analysisStyles, record.analysisStyle, defaultPreferences.analysisStyle),
     briefingLength: oneOf(briefingLengths, record.briefingLength, defaultPreferences.briefingLength),
-    voiceName: typeof record.voiceName === 'string' && record.voiceName.trim() ? record.voiceName : defaultPreferences.voiceName,
+    voiceName: oneOf(voiceNames, record.voiceName, defaultPreferences.voiceName),
     updateCadence: oneOf(updateCadences, record.updateCadence, defaultPreferences.updateCadence),
     calendarAllowed: flag(record.calendarAllowed, defaultPreferences.calendarAllowed),
     emailAllowed: flag(record.emailAllowed, defaultPreferences.emailAllowed),
