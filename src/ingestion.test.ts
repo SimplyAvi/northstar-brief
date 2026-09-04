@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fetchHackerNews, parseRss, refreshConfiguredSources, sampleArticles, sourceConfigurationFingerprint } from './ingestion'
-import { BRIEF_DATABASE_KEY, DATABASE_CONFLICT_NOTICE, DATABASE_RECOVERY_NOTICE, DATABASE_RECOVERY_SESSION_NOTICE, MAX_STORED_LIVE_ARTICLES, restoreSqliteBriefRepository, SqliteBriefRepository, type BriefRepository, type DatabaseSnapshotRecord, type DatabaseSnapshotSaveResult, type DatabaseSnapshotStore, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
+import { BRIEF_DATABASE_KEY, DATABASE_CONFLICT_NOTICE, DATABASE_RECOVERY_NOTICE, DATABASE_RECOVERY_SESSION_NOTICE, MAX_STORED_LIVE_ARTICLES, restoreSqliteBriefRepository, snapshotsMatch, SqliteBriefRepository, type BriefRepository, type DatabaseSnapshotRecord, type DatabaseSnapshotSaveResult, type DatabaseSnapshotStore, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
 import { safeWebUrl } from './source-url'
 
 const rssSource: StoredSource = { id: 'test-rss', name: 'Test RSS', kind: 'rss', endpoint: 'https://example.com/feed.xml' }
@@ -294,7 +294,7 @@ describe('SQLite repository', () => {
 
     constructor(public snapshot: unknown | null = null, private readonly beforeQuarantine?: () => void) {}
 
-    async load() { return this.snapshot }
+    async load() { return this.snapshot === null ? null : structuredClone(this.snapshot) }
     async save(snapshot: Uint8Array, expectedGeneration: number | null): Promise<DatabaseSnapshotSaveResult> {
       this.saveCalls += 1
       const currentGeneration = this.snapshot instanceof Uint8Array
@@ -310,7 +310,7 @@ describe('SQLite repository', () => {
     async quarantine(snapshot: unknown, source: 'indexeddb' | 'legacy-localstorage') {
       this.quarantined.push({ snapshot, source })
       this.beforeQuarantine?.()
-      if (source === 'indexeddb' && this.snapshot === snapshot) this.snapshot = null
+      if (source === 'indexeddb' && snapshotsMatch(this.snapshot, snapshot)) this.snapshot = null
       return `quarantine-${this.quarantined.length}`
     }
   }
@@ -423,6 +423,22 @@ describe('SQLite repository', () => {
     const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
     expect(reopened.listArticles()).toEqual([sampleArticles[0]])
     expect(reopened.recoveryNotice).toBeNull()
+  })
+
+  it('removes only an exact malformed active snapshot during recovery', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const malformed = { generation: 4, data: 'broken', metadata: { reason: 'invalid bytes' } }
+    const store = new MemorySnapshotStore(malformed)
+
+    const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    repository.saveArticles([sampleArticles[0]])
+
+    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_NOTICE)
+    expect(store.quarantined).toEqual([{ snapshot: malformed, source: 'indexeddb' }])
+    expect(await repository.persist()).toBe(true)
+    const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    expect(reopened.listArticles()).toEqual([sampleArticles[0]])
   })
 
   it('does not let delayed quarantine delete or replace a newer snapshot', async () => {

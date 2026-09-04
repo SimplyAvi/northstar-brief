@@ -165,9 +165,19 @@ describe('selected source status', () => {
 
     expect(message).toContain('Reached Hacker News successfully')
     expect(message).toContain('nothing new was retained under current retention settings')
-    expect(message).toContain('local history is unchanged')
+    expect(message).toContain('local history is unchanged for Hacker News')
     expect(message).not.toContain('Articles were refreshed in local history')
     expect(message).not.toContain('Sample fallback')
+  })
+
+  it('scopes unchanged history copy in mixed retained outcomes', () => {
+    const retained: SourceHealth = { ...health[0], sourceName: 'arXiv' }
+    const zeroRetained: SourceHealth = { ...health[0], sourceName: 'Hacker News', retainedArticleCount: 0 }
+    const message = refreshResultMessage([retained, zeroRetained])
+
+    expect(message).toContain('Articles were refreshed in local history for arXiv')
+    expect(message).toContain('local history is unchanged for Hacker News')
+    expect(message).not.toContain('local history is unchanged.')
   })
 
   it('uses sample-only aggregate copy when no prior live history exists', () => {

@@ -336,7 +336,7 @@ export function refreshResultMessage(health: SourceHealth[]): string {
       ? 'Articles were refreshed in local history.'
       : `Articles were refreshed in local history for ${retainedLiveNames.join(', ')}.`)
   }
-  if (unretainedLiveNames.length) parts.push(`Reached ${unretainedLiveNames.join(', ')} successfully, but nothing new was retained under current retention settings; local history is unchanged.`)
+  if (unretainedLiveNames.length) parts.push(`Reached ${unretainedLiveNames.join(', ')} successfully, but nothing new was retained under current retention settings; local history is unchanged for ${unretainedLiveNames.join(', ')}.`)
   return parts.join(' ')
 }
 

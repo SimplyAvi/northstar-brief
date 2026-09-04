@@ -109,9 +109,50 @@ function databaseSnapshot(value: unknown): DatabaseSnapshotRecord | undefined {
     : undefined
 }
 
+function structuredCloneKey(value: unknown): string | undefined {
+  const seen = new Map<object, number>()
+  let supported = true
+  const frame = (tag: string, payload: string) => `${tag.length}:${tag}:${payload.length}:${payload}`
+  const encode = (candidate: unknown): string => {
+    if (candidate === null) return 'null'
+    if (candidate === undefined) return 'undefined'
+    if (typeof candidate === 'string') return frame('string', candidate)
+    if (typeof candidate === 'boolean') return candidate ? 'boolean:1' : 'boolean:0'
+    if (typeof candidate === 'number') {
+      if (Number.isNaN(candidate)) return 'number:nan'
+      if (Object.is(candidate, -0)) return 'number:-0'
+      return `number:${candidate}`
+    }
+    if (typeof candidate === 'bigint') return `bigint:${candidate}`
+    if (typeof candidate !== 'object') {
+      supported = false
+      return ''
+    }
+    const knownReference = seen.get(candidate)
+    if (knownReference !== undefined) return `reference:${knownReference}`
+    seen.set(candidate, seen.size)
+    const bytes = snapshotBytes(candidate)
+    if (bytes) return frame(Object.prototype.toString.call(candidate), Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''))
+    if (candidate instanceof Date) return `date:${candidate.valueOf()}`
+    if (candidate instanceof RegExp) return frame('regexp', `${candidate.source}/${candidate.flags}`)
+    if (candidate instanceof Map) return frame('map', Array.from(candidate, ([key, entry]) => frame('entry', encode(key) + encode(entry))).join(''))
+    if (candidate instanceof Set) return frame('set', Array.from(candidate, encode).join(''))
+    const tag = Object.prototype.toString.call(candidate)
+    if (tag !== '[object Object]' && tag !== '[object Array]') {
+      supported = false
+      return ''
+    }
+    const record = candidate as Record<string, unknown>
+    const entries = Object.keys(record).sort().map((key) => frame('property', frame('key', key) + encode(record[key]))).join('')
+    return frame(tag === '[object Array]' ? `array:${(candidate as unknown[]).length}` : 'object', entries)
+  }
+  const key = encode(value)
+  return supported ? key : undefined
+}
+
 function snapshotFingerprint(value: unknown): string {
   const snapshot = databaseSnapshot(value)
-  const bytes = snapshot?.data ?? new TextEncoder().encode(String(value))
+  const bytes = snapshot?.data ?? new TextEncoder().encode(structuredCloneKey(value) ?? String(value))
   let hash = 2166136261
   for (const byte of bytes) {
     hash ^= byte
@@ -120,11 +161,15 @@ function snapshotFingerprint(value: unknown): string {
   return `${snapshot?.generation ?? 'unknown'}:${bytes.byteLength}-${(hash >>> 0).toString(16)}`
 }
 
-function snapshotsMatch(left: unknown, right: unknown): boolean {
+export function snapshotsMatch(left: unknown, right: unknown): boolean {
   const leftSnapshot = databaseSnapshot(left)
   const rightSnapshot = databaseSnapshot(right)
-  if (!leftSnapshot || !rightSnapshot || leftSnapshot.generation !== rightSnapshot.generation || leftSnapshot.data.byteLength !== rightSnapshot.data.byteLength) return false
-  return leftSnapshot.data.every((byte, index) => byte === rightSnapshot.data[index])
+  if (leftSnapshot || rightSnapshot) {
+    if (!leftSnapshot || !rightSnapshot || leftSnapshot.generation !== rightSnapshot.generation || leftSnapshot.data.byteLength !== rightSnapshot.data.byteLength) return false
+    return leftSnapshot.data.every((byte, index) => byte === rightSnapshot.data[index])
+  }
+  const leftKey = structuredCloneKey(left)
+  return leftKey !== undefined && leftKey === structuredCloneKey(right)
 }
 
 function rows<T>(database: Database, sql: string, params: (string | number)[] = []): T[] {
