@@ -164,9 +164,18 @@ export function loadPreferences(storage: ReadableStorage | undefined): Preferenc
   }
 }
 
-export function refreshStatus(cadence: UpdateCadence, lastUpdated: Date): string {
-  const updated = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(lastUpdated)
-  if (cadence === 'Manual only') return `Manual refresh only · local brief updated ${updated}`
-  if (cadence === 'Morning only') return `Morning schedule selected · background run not connected · updated ${updated}`
-  return `Hourly check selected · prototype has no background job · updated ${updated}`
+function refreshDate(value: Date): string {
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(value)
+}
+
+export function refreshStatus(cadence: UpdateCadence, lastLiveUpdated: Date | null): string {
+  const updated = lastLiveUpdated ? `last successful live update ${refreshDate(lastLiveUpdated)}` : 'no successful live refresh yet'
+  if (cadence === 'Manual only') return `Manual refresh only · ${updated}`
+  if (cadence === 'Morning only') return `Morning schedule selected · background run not connected · ${updated}`
+  return `Hourly check selected · prototype has no background job · ${updated}`
+}
+
+export function fallbackAttemptStatus(lastAttempt: Date | null, lastLiveUpdated: Date | null): string | null {
+  if (!lastAttempt || (lastLiveUpdated && lastAttempt <= lastLiveUpdated)) return null
+  return `Last refresh attempt ${refreshDate(lastAttempt)} used local sample fallback; saved live history was kept.`
 }

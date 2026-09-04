@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   browserStorage,
   defaultPreferences,
+  fallbackAttemptStatus,
   loadPreferences,
   MONTHLY_BUDGET_MAX,
   MONTHLY_BUDGET_MIN,
@@ -48,6 +49,15 @@ describe('preferences helpers', () => {
 
   it('does not claim a scheduled job is running', () => {
     expect(refreshStatus('Morning + hourly check', new Date('2026-09-03T09:05:00'))).toContain('prototype has no background job')
+  })
+
+  it('reports live-update and fallback-attempt times separately', () => {
+    const live = new Date('2026-09-02T09:05:00')
+    const fallback = new Date('2026-09-03T10:10:00')
+    expect(refreshStatus('Manual only', live)).toContain('last successful live update Sep 2')
+    expect(refreshStatus('Manual only', null)).toContain('no successful live refresh yet')
+    expect(fallbackAttemptStatus(fallback, live)).toContain('Last refresh attempt Sep 3')
+    expect(fallbackAttemptStatus(live, live)).toBeNull()
   })
 
   it('reports each cadence distinctly and never leaves the cadence unlabelled', () => {

@@ -42,26 +42,76 @@ describe('source parsers', () => {
 class RecordingRepository implements BriefRepository {
   readonly articles: StoredArticle[] = []
   readonly health: SourceHealth[] = []
+  constructor(private readonly persistResult = true) {}
   upsertSource(_source: StoredSource) {}
-  saveArticles(articles: StoredArticle[]) { this.articles.push(...articles) }
-  replaceSourceArticles(sourceId: string, articles: StoredArticle[]) {
-    const retained = this.articles.filter((article) => article.sourceId !== sourceId)
-    this.articles.splice(0, this.articles.length, ...retained, ...articles)
+  saveArticles(articles: StoredArticle[]) {
+    for (const article of articles) {
+      const existing = this.articles.findIndex((candidate) => candidate.id === article.id)
+      if (existing === -1) this.articles.push(article)
+      else this.articles[existing] = article
+    }
   }
   listArticles() { return this.articles }
   countArticles() { return this.articles.length }
-  saveSourceHealth(health: SourceHealth) { this.health.push(health) }
+  saveSourceHealth(health: SourceHealth) {
+    const existing = this.health.findIndex((candidate) => candidate.sourceId === health.sourceId)
+    if (existing === -1) this.health.push(health)
+    else this.health[existing] = health
+  }
   listSourceHealth() { return this.health }
-  persist() { return true }
+  persist() { return this.persistResult }
 }
 
 describe('ingestion failure handling', () => {
-  it('persists an explicit fallback state and local sample context when a live source fails', async () => {
+  it('uses canonical local samples and keeps saved live history when a source falls back', async () => {
     const repository = new RecordingRepository()
-    const health = await refreshConfiguredSources(repository, ['Hacker News'], async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }))
-    expect(health).toEqual([expect.objectContaining({ sourceName: 'Hacker News', state: 'fallback', detail: expect.stringContaining('Live refresh failed') })])
-    expect(repository.articles).toHaveLength(sampleArticles.filter((article) => article.category === 'Technology').length)
-    expect(repository.articles.every((article) => article.origin === 'sample' && article.url === null)).toBe(true)
+    const priorLive: StoredArticle = { id: 'hacker-news:99', sourceId: 'hacker-news', sourceName: 'Hacker News', title: 'Saved live story', summary: 'Still searchable', url: 'https://news.ycombinator.com/item?id=99', publishedAt: '2026-09-02T09:00:00.000Z', category: 'Technology', origin: 'live' }
+    repository.saveArticles([...sampleArticles, priorLive])
+    repository.saveSourceHealth({ sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: 'Previously refreshed.', articleCount: 1, checkedAt: '2026-09-02T09:01:00.000Z', lastLiveAt: '2026-09-02T09:01:00.000Z' })
+    const originalIds = repository.articles.map((article) => article.id)
+
+    const result = await refreshConfiguredSources(repository, ['Hacker News'], async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }))
+
+    expect(result.health).toEqual([expect.objectContaining({ sourceName: 'Hacker News', state: 'fallback', articleCount: 0, lastLiveAt: '2026-09-02T09:01:00.000Z', detail: expect.stringContaining('saved live history was kept') })])
+    expect(repository.articles.map((article) => article.id)).toEqual(originalIds)
+    expect(repository.articles.filter((article) => article.origin === 'sample')).toEqual(sampleArticles)
+    expect(repository.articles).toContainEqual(priorLive)
+  })
+
+  it('times out a stalled source and aborts its in-flight request', async () => {
+    const repository = new RecordingRepository()
+    let signal: AbortSignal | undefined
+    const result = await refreshConfiguredSources(repository, ['Hacker News'], (_input, options) => {
+      signal = options?.signal
+      return new Promise<never>(() => {})
+    }, 5)
+
+    expect(result.health).toEqual([expect.objectContaining({ state: 'fallback', detail: expect.stringContaining('timed out') })])
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('reports when refreshed state could only be kept for the current session', async () => {
+    const repository = new RecordingRepository(false)
+    const result = await refreshConfiguredSources(repository, [], async () => ({ ok: true, status: 200, json: async () => [], text: async () => '' }))
+    expect(result.persisted).toBe(false)
+  })
+})
+
+describe('article history refresh', () => {
+  it('upserts repeated items and retains live articles omitted by later refreshes', async () => {
+    const repository = new RecordingRepository()
+    const feeds = [
+      '<rss><channel><item><title>First version</title><link>https://example.com/one</link><description>Initial summary</description></item></channel></rss>',
+      '<rss><channel><item><title>Updated first version</title><link>https://example.com/one</link><description>Updated summary</description></item><item><title>Second story</title><link>https://example.com/two</link><description>New summary</description></item></channel></rss>',
+    ]
+    let refresh = 0
+    const fetcher = async () => ({ ok: true, status: 200, json: async () => null, text: async () => feeds[refresh++] })
+
+    await refreshConfiguredSources(repository, ['arXiv'], fetcher)
+    await refreshConfiguredSources(repository, ['arXiv'], fetcher)
+
+    expect(repository.articles.map((article) => article.title)).toEqual(['Updated first version', 'Second story'])
+    expect(new Set(repository.articles.map((article) => article.id)).size).toBe(2)
   })
 })
 
@@ -72,11 +122,11 @@ describe('SQLite repository', () => {
     const repository = new SqliteBriefRepository(new SQL.Database())
     repository.upsertSource(rssSource)
     repository.saveArticles([{ id: 'article-1', sourceId: rssSource.id, sourceName: rssSource.name, title: 'Stored story', summary: 'A local record', url: 'javascript:alert(1)', publishedAt: '2026-09-03T09:00:00.000Z', category: 'Technology', origin: 'live' }])
-    repository.saveSourceHealth({ sourceId: rssSource.id, sourceName: rssSource.name, state: 'live', detail: '1 live article stored locally.', articleCount: 1, checkedAt: '2026-09-03T09:01:00.000Z' })
+    repository.saveSourceHealth({ sourceId: rssSource.id, sourceName: rssSource.name, state: 'live', detail: '1 live article stored locally.', articleCount: 1, checkedAt: '2026-09-03T09:01:00.000Z', lastLiveAt: '2026-09-03T09:01:00.000Z' })
     expect(repository.countArticles()).toBe(1)
     expect(repository.listArticles('stored')).toEqual([expect.objectContaining({ title: 'Stored story', url: null })])
-    expect(repository.listSourceHealth()).toEqual([expect.objectContaining({ sourceName: 'Test RSS', state: 'live' })])
-    repository.replaceSourceArticles(rssSource.id, [{ id: 'fallback-1', sourceId: rssSource.id, sourceName: rssSource.name, title: 'Fallback story', summary: 'Local context', url: null, publishedAt: '2026-09-03T09:02:00.000Z', category: 'Technology', origin: 'sample' }])
-    expect(repository.listArticles()).toEqual([expect.objectContaining({ id: 'fallback-1', origin: 'sample' })])
+    expect(repository.listSourceHealth()).toEqual([expect.objectContaining({ sourceName: 'Test RSS', state: 'live', lastLiveAt: '2026-09-03T09:01:00.000Z' })])
+    repository.saveArticles([{ id: 'article-2', sourceId: rssSource.id, sourceName: rssSource.name, title: 'Later story', summary: 'New local record', url: 'https://example.com/later', publishedAt: '2026-09-03T10:00:00.000Z', category: 'Technology', origin: 'live' }])
+    expect(repository.listArticles()).toHaveLength(2)
   })
 })

@@ -15,7 +15,14 @@ export const sampleArticles: StoredArticle[] = [
 ]
 
 export interface FetchResponse { ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }
-export type Fetcher = (input: string) => Promise<FetchResponse>
+export type Fetcher = (input: string, options?: { signal?: AbortSignal }) => Promise<FetchResponse>
+
+export interface RefreshResult {
+  health: SourceHealth[]
+  persisted: boolean
+}
+
+export const SOURCE_REFRESH_TIMEOUT_MS = 8_000
 
 function decodeText(value: string): string {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim()
@@ -49,13 +56,13 @@ export function parseRss(xml: string, source: StoredSource): StoredArticle[] {
 
 type HackerNewsItem = { id?: number; title?: string; url?: string; time?: number; text?: string; type?: string }
 
-export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, limit = 8): Promise<StoredArticle[]> {
-  const response = await fetcher(source.endpoint ?? '')
+export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, limit = 8, signal?: AbortSignal): Promise<StoredArticle[]> {
+  const response = await fetcher(source.endpoint ?? '', { signal })
   if (!response.ok) throw new Error(`Hacker News returned ${response.status}`)
   const ids = await response.json()
   if (!Array.isArray(ids)) throw new Error('Hacker News returned an invalid story list')
   const stories = await Promise.all(ids.slice(0, limit).map(async (id) => {
-    const item = await fetcher(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)
+    const item = await fetcher(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { signal })
     if (!item.ok) throw new Error(`Hacker News item ${id} returned ${item.status}`)
     return item.json() as Promise<HackerNewsItem>
   }))
@@ -78,37 +85,59 @@ export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, li
   })
 }
 
-export async function refreshConfiguredSources(repository: BriefRepository, selectedNames: string[], fetcher: Fetcher = (input) => fetch(input) as Promise<FetchResponse>): Promise<SourceHealth[]> {
+export async function refreshConfiguredSources(
+  repository: BriefRepository,
+  selectedNames: string[],
+  fetcher: Fetcher = (input, options) => fetch(input, options) as Promise<FetchResponse>,
+  timeoutMs = SOURCE_REFRESH_TIMEOUT_MS,
+): Promise<RefreshResult> {
   const checkedAt = new Date().toISOString()
   const selected = new Set(selectedNames)
   const active = publicSources.filter((source) => selected.has(source.name))
   const health: SourceHealth[] = []
+  const previousHealth = new Map(repository.listSourceHealth().map((entry) => [entry.sourceId, entry]))
   for (const source of active) {
     repository.upsertSource(source)
     try {
-      const articles = source.kind === 'hacker-news'
-        ? await fetchHackerNews(source, fetcher)
-        : parseRss(await fetchRss(source, fetcher), source)
+      const articles = await withSourceTimeout(source.name, timeoutMs, async (signal) => source.kind === 'hacker-news'
+        ? fetchHackerNews(source, fetcher, 8, signal)
+        : parseRss(await fetchRss(source, fetcher, signal), source))
       if (!articles.length) throw new Error('The source returned no usable articles')
-      repository.replaceSourceArticles(source.id, articles)
-      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'live' as const, detail: `${articles.length} live article${articles.length === 1 ? '' : 's'} stored locally.`, articleCount: articles.length, checkedAt }
+      repository.saveArticles(articles)
+      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'live' as const, detail: `${articles.length} live article${articles.length === 1 ? '' : 's'} added to local history.`, articleCount: articles.length, checkedAt, lastLiveAt: checkedAt }
       repository.saveSourceHealth(sourceHealth)
       health.push(sourceHealth)
     } catch (error) {
-      const fallback = sampleArticles.filter((article) => article.category === 'Technology').map((article) => ({ ...article, id: `${source.id}-fallback:${article.id}`, sourceId: source.id, sourceName: `${source.name} sample fallback` }))
-      repository.replaceSourceArticles(source.id, fallback)
       const detail = error instanceof Error ? error.message : 'The source could not be reached'
-      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'fallback' as const, detail: `Live refresh failed: ${detail}. Showing local sample context instead.`, articleCount: fallback.length, checkedAt }
+      const previous = previousHealth.get(source.id)
+      const lastLiveAt = previous?.lastLiveAt ?? (previous?.state === 'live' ? previous.checkedAt : null)
+      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'fallback' as const, detail: `Live refresh unavailable: ${detail}. Local demo samples remain available and saved live history was kept.`, articleCount: 0, checkedAt, lastLiveAt }
       repository.saveSourceHealth(sourceHealth)
       health.push(sourceHealth)
     }
   }
-  repository.persist()
-  return health
+  return { health, persisted: repository.persist() }
 }
 
-async function fetchRss(source: StoredSource, fetcher: Fetcher): Promise<string> {
-  const response = await fetcher(source.endpoint ?? '')
+async function fetchRss(source: StoredSource, fetcher: Fetcher, signal?: AbortSignal): Promise<string> {
+  const response = await fetcher(source.endpoint ?? '', { signal })
   if (!response.ok) throw new Error(`${source.name} returned ${response.status}`)
   return response.text()
+}
+
+async function withSourceTimeout<T>(sourceName: string, timeoutMs: number, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<never>((_, reject) => {
+    timeout = setTimeout(() => {
+      controller.abort()
+      reject(new Error(`${sourceName} timed out after ${Math.ceil(timeoutMs / 1_000)} seconds`))
+    }, timeoutMs)
+  })
+  try {
+    return await Promise.race([operation(controller.signal), expired])
+  } finally {
+    if (timeout) clearTimeout(timeout)
+    controller.abort()
+  }
 }
