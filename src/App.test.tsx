@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DraftSourceHealthList, pendingSourceIdsAfterSave, refreshContextAfterRepositoryReady, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, reselectedPublicSourceIds, resetSourceHealthToPending, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
+import { DraftSourceHealthList, pendingSourceIdsAfterSave, refreshContextAfterRepositoryReady, refreshContextAfterRepositoryUnavailable, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, repositoryStatusMessage, reselectedPublicSourceIds, resetSourceHealthToPending, sourceHealthForConfiguration, sourcePreferencesFingerprint, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
 import type { SourceHealth } from './repository'
 
+const combinedFingerprint = sourcePreferencesFingerprint({ sources: ['Hacker News', 'arXiv'], blockedSources: [], lowPrioritySources: [] })
 const health: SourceHealth[] = [
-  { sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: '2 live articles fetched and stored in local history.', articleCount: 2, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: '2026-09-03T09:00:00.000Z' },
-  { sourceId: 'arxiv-ai', sourceName: 'arXiv', state: 'fallback', detail: 'Local demo samples remain available.', articleCount: 0, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: null },
+  { sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: '2 live articles fetched and stored in local history.', articleCount: 2, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: '2026-09-03T09:00:00.000Z', configurationFingerprint: combinedFingerprint },
+  { sourceId: 'arxiv-ai', sourceName: 'arXiv', state: 'fallback', detail: 'Local demo samples remain available.', articleCount: 0, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: null, configurationFingerprint: combinedFingerprint },
 ]
 
 describe('selected source status', () => {
@@ -28,7 +29,7 @@ describe('selected source status', () => {
       { sources: [], blockedSources: [], lowPrioritySources: [] },
       { sources: ['arXiv'], blockedSources: [], lowPrioritySources: [] },
     )
-    const reset = resetSourceHealthToPending(health, reselected)
+    const reset = resetSourceHealthToPending(health, reselected, sourcePreferencesFingerprint({ sources: ['arXiv'], blockedSources: [], lowPrioritySources: [] }))
     const summary = renderToStaticMarkup(<SourceSummary selectedSources={['arXiv']} health={reset} onOpen={() => {}} />)
     const preferences = renderToStaticMarkup(<SourceHealthList selectedSources={['arXiv']} health={reset} />)
 
@@ -73,33 +74,35 @@ describe('selected source status', () => {
   it('does not resurrect refresh feedback after deselection and reselection', () => {
     const selected = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [] }
     const deselected = { sources: [], blockedSources: [], lowPrioritySources: [] }
-    let context: RefreshContext = { generation: 0, feedback: null }
+    const selectedFingerprint = sourcePreferencesFingerprint(selected)
+    let context: RefreshContext = { generation: 0, configurationFingerprint: selectedFingerprint, feedback: null }
 
-    context = refreshContextWithFeedback(context, 0, 'Hacker News used local sample fallback.')
-    expect(visibleRefreshFeedback(context.feedback, context.generation)).toBe('Hacker News used local sample fallback.')
+    context = refreshContextWithFeedback(context, 0, selectedFingerprint, 'Hacker News used local sample fallback.')
+    expect(visibleRefreshFeedback(context.feedback, context.generation, selectedFingerprint)).toBe('Hacker News used local sample fallback.')
     context = refreshContextAfterSourceSave(context, selected, deselected)
     context = refreshContextAfterSourceSave(context, deselected, selected)
-    context = refreshContextWithFeedback(context, 0, 'Late feedback from the old configuration')
+    context = refreshContextWithFeedback(context, 0, selectedFingerprint, 'Late feedback from the old configuration')
 
     expect(context.generation).toBe(2)
     expect(context.feedback).toBeNull()
-    expect(visibleRefreshFeedback(context.feedback, context.generation)).toBe('')
-    context = refreshContextWithFeedback(context, context.generation, 'Fresh feedback for the saved configuration')
-    expect(visibleRefreshFeedback(context.feedback, context.generation)).toBe('Fresh feedback for the saved configuration')
+    expect(visibleRefreshFeedback(context.feedback, context.generation, selectedFingerprint)).toBe('')
+    context = refreshContextWithFeedback(context, context.generation, selectedFingerprint, 'Fresh feedback for the saved configuration')
+    expect(visibleRefreshFeedback(context.feedback, context.generation, selectedFingerprint)).toBe('Fresh feedback for the saved configuration')
   })
 
   it('advances the refresh generation when an eligible source is reprioritized', () => {
     const standard = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [] }
     const lowerPriority = { ...standard, lowPrioritySources: ['Hacker News'] }
-    const context = refreshContextAfterSourceSave({ generation: 3, feedback: null }, standard, lowerPriority)
+    const context = refreshContextAfterSourceSave({ generation: 3, configurationFingerprint: sourcePreferencesFingerprint(standard), feedback: null }, standard, lowerPriority)
 
     expect(context.generation).toBe(4)
+    expect(context.configurationFingerprint).toBe(sourcePreferencesFingerprint(lowerPriority))
   })
 
   it('marks the newly saved eligible configuration pending', () => {
     const previous = { sources: ['Hacker News', 'arXiv'], blockedSources: [], lowPrioritySources: [] }
     const next = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [] }
-    const reset = resetSourceHealthToPending(health, pendingSourceIdsAfterSave(previous, next))
+    const reset = resetSourceHealthToPending(health, pendingSourceIdsAfterSave(previous, next), sourcePreferencesFingerprint(next))
     const output = renderToStaticMarkup(<SourceSummary selectedSources={next.sources} health={reset} onOpen={() => {}} />)
 
     expect(output).toContain('Hacker News: Refresh pending')
@@ -107,12 +110,45 @@ describe('selected source status', () => {
   })
 
   it('clears database-readiness feedback when the repository opens', () => {
-    let context: RefreshContext = { generation: 0, feedback: null }
-    context = refreshContextWithFeedback(context, 0, 'Your local database is still getting ready.', 'repository-readiness')
+    const configurationFingerprint = sourcePreferencesFingerprint({ sources: [], blockedSources: [], lowPrioritySources: [] })
+    let context: RefreshContext = { generation: 0, configurationFingerprint, feedback: null }
+    context = refreshContextWithFeedback(context, 0, configurationFingerprint, 'Your local database is still getting ready.', 'repository-readiness')
 
     context = refreshContextAfterRepositoryReady(context)
 
     expect(context.feedback).toBeNull()
+  })
+
+  it('keeps health from an earlier identical source selection historical after restart', () => {
+    const earlier = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [], sourceConfigurationId: 'earlier-selection' }
+    const reselected = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [], sourceConfigurationId: 'reselected-after-persistence-failure' }
+    const staleHealth = [{ ...health[0], configurationFingerprint: sourcePreferencesFingerprint(earlier) }]
+    const visibleHealth = sourceHealthForConfiguration(staleHealth, sourcePreferencesFingerprint(reselected))
+    const output = renderToStaticMarkup(<SourceHealthList selectedSources={reselected.sources} health={visibleHealth} />)
+
+    expect(output).toContain('Refresh pending')
+    expect(output).toContain('Historical last-known status: Live, checked Sep 3, 2026')
+    expect(output).not.toContain('class="source-state live"')
+    expect(sourcePreferencesFingerprint(earlier)).not.toBe(sourcePreferencesFingerprint(reselected))
+  })
+
+  it('reports terminal repository startup failure without session-only claims', () => {
+    const message = repositoryStatusMessage('unavailable', true)
+
+    expect(message).toContain('database could not start')
+    expect(message).toContain('Refresh is unavailable')
+    expect(message).not.toContain('this session only')
+  })
+
+  it('replaces stale repository-readiness feedback after startup fails', () => {
+    const configurationFingerprint = sourcePreferencesFingerprint({ sources: [], blockedSources: [], lowPrioritySources: [] })
+    let context: RefreshContext = { generation: 0, configurationFingerprint, feedback: null }
+    context = refreshContextWithFeedback(context, 0, configurationFingerprint, 'Your local database is still getting ready.', 'repository-readiness')
+
+    context = refreshContextAfterRepositoryUnavailable(context)
+
+    expect(visibleRefreshFeedback(context.feedback, context.generation, configurationFingerprint)).toContain('database could not start')
+    expect(context.feedback?.kind).toBe('repository-unavailable')
   })
 
   it('describes repeated live refreshes without claiming new insertions', () => {

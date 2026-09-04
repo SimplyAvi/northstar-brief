@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildWatchlist, dayPlan, marketRows, morningSynopsis } from './data'
-import { hasSourceName, publicSources, refreshConfiguredSources, sampleArticles, selectPublicSources } from './ingestion'
+import { hasSourceName, publicSources, refreshConfiguredSources, sampleArticles, selectPublicSources, sourceConfigurationFingerprint } from './ingestion'
 import { openSqliteBriefRepository, type BriefRepository, type SourceHealth, type StoredArticle } from './repository'
 import {
   analysisStyles,
   briefingLengths,
   browserStorage,
+  createSourceConfigurationId,
   fallbackAttemptStatus,
   loadPreferences,
   MONTHLY_BUDGET_MAX,
@@ -109,18 +110,18 @@ function configuredSources(selectedNames: string[], blockedNames: string[] = [],
   return selectPublicSources(selectedNames, blockedNames, lowPriorityNames)
 }
 
-export type SourcePreferences = Pick<Preferences, 'sources' | 'blockedSources' | 'lowPrioritySources'>
+export type SourcePreferences = Pick<Preferences, 'sources' | 'blockedSources' | 'lowPrioritySources'> & Partial<Pick<Preferences, 'sourceConfigurationId'>>
 
 function configuredSourceIds(preferences: SourcePreferences): string[] {
   return configuredSources(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources).map((source) => source.id)
 }
 
+export function sourcePreferencesFingerprint(preferences: SourcePreferences): string {
+  return sourceConfigurationFingerprint(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, preferences.sourceConfigurationId)
+}
+
 export function eligibleSourceConfigurationChanged(previous: SourcePreferences, next: SourcePreferences): boolean {
-  const configuration = (preferences: SourcePreferences) => configuredSources(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources)
-    .map((source) => `${source.id}:${hasSourceName(preferences.lowPrioritySources, source.name) ? 'lower' : 'standard'}`)
-  const previousConfiguration = configuration(previous)
-  const nextConfiguration = configuration(next)
-  return previousConfiguration.length !== nextConfiguration.length || previousConfiguration.some((entry, index) => entry !== nextConfiguration[index])
+  return sourceConfigurationFingerprint(previous.sources, previous.blockedSources, previous.lowPrioritySources) !== sourceConfigurationFingerprint(next.sources, next.blockedSources, next.lowPrioritySources)
 }
 
 export function reselectedPublicSourceIds(previous: SourcePreferences, next: SourcePreferences): string[] {
@@ -145,22 +146,31 @@ function sourceHealthDate(value: string): string {
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
 }
 
-export function resetSourceHealthToPending(health: SourceHealth[], sourceIds: string[]): SourceHealth[] {
+export function resetSourceHealthToPending(health: SourceHealth[], sourceIds: string[], configurationFingerprint: string): SourceHealth[] {
   const reselected = new Set(sourceIds)
   return health.map((entry) => {
-    if (!reselected.has(entry.sourceId) || entry.state === 'unavailable') return entry
+    if (!reselected.has(entry.sourceId)) return entry
+    if (entry.state === 'unavailable') {
+      return entry.configurationFingerprint === configurationFingerprint ? entry : { ...entry, configurationFingerprint }
+    }
     return {
       ...entry,
       state: 'unavailable',
       detail: `Refresh pending. Historical last-known status: ${sourceStateLabel(entry.state)}, checked ${sourceHealthDate(entry.checkedAt)}.`,
       articleCount: 0,
+      configurationFingerprint,
     }
   })
 }
 
-function applySourceHealthReset(repository: BriefRepository, sourceIds: string[]): { health: SourceHealth[]; persisted: boolean } {
+export function sourceHealthForConfiguration(health: SourceHealth[], configurationFingerprint: string): SourceHealth[] {
+  const staleSourceIds = health.filter((entry) => entry.configurationFingerprint !== configurationFingerprint).map((entry) => entry.sourceId)
+  return resetSourceHealthToPending(health, staleSourceIds, configurationFingerprint)
+}
+
+function applySourceHealthReset(repository: BriefRepository, sourceIds: string[], configurationFingerprint: string): { health: SourceHealth[]; persisted: boolean } {
   const previous = repository.listSourceHealth()
-  const health = resetSourceHealthToPending(previous, sourceIds)
+  const health = resetSourceHealthToPending(previous, sourceIds, configurationFingerprint)
   const changed = health.filter((entry, index) => entry !== previous[index])
   for (const entry of changed) repository.saveSourceHealth(entry)
   return { health, persisted: !changed.length || repository.persist() }
@@ -195,7 +205,7 @@ export function SourceHealthList({ selectedSources, blockedSources = [], lowPrio
 }
 
 export function DraftSourceHealthList({ saved, draft, health }: { saved: SourcePreferences; draft: SourcePreferences; health: SourceHealth[] }) {
-  const previewHealth = resetSourceHealthToPending(health, reselectedPublicSourceIds(saved, draft))
+  const previewHealth = resetSourceHealthToPending(health, reselectedPublicSourceIds(saved, draft), sourcePreferencesFingerprint(draft))
   return <SourceHealthList selectedSources={draft.sources} blockedSources={draft.blockedSources} lowPrioritySources={draft.lowPrioritySources} health={previewHealth} />
 }
 
@@ -239,18 +249,20 @@ export function SourceSummary({ selectedSources, blockedSources = [], lowPriorit
 
 export interface ScopedRefreshFeedback {
   generation: number
-  kind: 'refresh-result' | 'repository-readiness'
+  configurationFingerprint: string
+  kind: 'refresh-result' | 'repository-readiness' | 'repository-unavailable'
   text: string
 }
 
 export interface RefreshContext {
   generation: number
+  configurationFingerprint: string
   feedback: ScopedRefreshFeedback | null
 }
 
 export function refreshContextAfterSourceSave(context: RefreshContext, previous: SourcePreferences, next: SourcePreferences): RefreshContext {
   if (!eligibleSourceConfigurationChanged(previous, next)) return context
-  return { generation: context.generation + 1, feedback: null }
+  return { generation: context.generation + 1, configurationFingerprint: sourcePreferencesFingerprint(next), feedback: null }
 }
 
 export function refreshContextAfterRepositoryReady(context: RefreshContext): RefreshContext {
@@ -258,13 +270,35 @@ export function refreshContextAfterRepositoryReady(context: RefreshContext): Ref
   return { ...context, feedback: null }
 }
 
-export function refreshContextWithFeedback(context: RefreshContext, generation: number, text: string, kind: ScopedRefreshFeedback['kind'] = 'refresh-result'): RefreshContext {
-  if (generation !== context.generation) return context
-  return { ...context, feedback: { generation, kind, text } }
+export function refreshContextWithFeedback(context: RefreshContext, generation: number, configurationFingerprint: string, text: string, kind: ScopedRefreshFeedback['kind'] = 'refresh-result'): RefreshContext {
+  if (generation !== context.generation || configurationFingerprint !== context.configurationFingerprint) return context
+  return { ...context, feedback: { generation, configurationFingerprint, kind, text } }
 }
 
-export function visibleRefreshFeedback(feedback: ScopedRefreshFeedback | null, currentGeneration: number): string {
-  return feedback?.generation === currentGeneration ? feedback.text : ''
+export function visibleRefreshFeedback(feedback: ScopedRefreshFeedback | null, currentGeneration: number, configurationFingerprint: string): string {
+  return feedback?.generation === currentGeneration && feedback.configurationFingerprint === configurationFingerprint ? feedback.text : ''
+}
+
+export type RepositoryState = 'loading' | 'ready' | 'unavailable'
+
+export const REPOSITORY_UNAVAILABLE_MESSAGE = 'Your local database could not start. Refresh is unavailable, but local sample content remains available.'
+
+export function refreshContextAfterRepositoryUnavailable(context: RefreshContext): RefreshContext {
+  return {
+    ...context,
+    feedback: {
+      generation: context.generation,
+      configurationFingerprint: context.configurationFingerprint,
+      kind: 'repository-unavailable',
+      text: REPOSITORY_UNAVAILABLE_MESSAGE,
+    },
+  }
+}
+
+export function repositoryStatusMessage(state: RepositoryState, storageBlocked: boolean): string {
+  if (state === 'unavailable') return REPOSITORY_UNAVAILABLE_MESSAGE
+  if (storageBlocked) return 'Local database persistence is unavailable · refreshed articles and source status apply to this session only.'
+  return ''
 }
 
 export function refreshResultMessage(health: SourceHealth[]): string {
@@ -283,17 +317,18 @@ export default function App() {
   const [showPreferences, setShowPreferences] = useState(() => typeof window !== 'undefined' && !readItem(storage, ONBOARDED_KEY))
   const [profileStorageBlocked, setProfileStorageBlocked] = useState(false)
   const [repositoryStorageBlocked, setRepositoryStorageBlocked] = useState(false)
+  const [repositoryState, setRepositoryState] = useState<RepositoryState>('loading')
   const [historyOpen, setHistoryOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [articles, setArticles] = useState<StoredArticle[]>(sampleArticles)
   const [sourceHealth, setSourceHealth] = useState<SourceHealth[]>([])
-  const [refreshContext, setRefreshContext] = useState<RefreshContext>({ generation: 0, feedback: null })
+  const [refreshContext, setRefreshContext] = useState<RefreshContext>(() => ({ generation: 0, configurationFingerprint: sourcePreferencesFingerprint(preferences), feedback: null }))
   const [speechState, setSpeechState] = useState<'idle' | 'speaking' | 'paused' | 'unsupported'>('idle')
   const searchRef = useRef<HTMLInputElement>(null)
   const activeUtterance = useRef<SpeechSynthesisUtterance | null>(null)
   const repositoryRef = useRef<BriefRepository | null>(null)
-  const pendingSourceHealthResets = useRef<Set<string>>(new Set())
+  const pendingSourceHealthReset = useRef<{ sourceIds: string[]; configurationFingerprint: string } | null>(null)
   const activeRefreshController = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -317,15 +352,19 @@ export default function App() {
         repository.saveArticles(sampleArticles)
         persistenceAvailable = repository.persist()
       }
-      const reset = applySourceHealthReset(repository, [...pendingSourceHealthResets.current])
-      pendingSourceHealthResets.current.clear()
+      const pendingReset = pendingSourceHealthReset.current
+      const reset = applySourceHealthReset(repository, pendingReset?.sourceIds ?? [], pendingReset?.configurationFingerprint ?? sourcePreferencesFingerprint(preferences))
+      pendingSourceHealthReset.current = null
       persistenceAvailable = persistenceAvailable && reset.persisted
       setRepositoryStorageBlocked(!persistenceAvailable)
+      setRepositoryState('ready')
       setArticles(repository.listArticles())
       setSourceHealth(reset.health)
       setRefreshContext(refreshContextAfterRepositoryReady)
     }).catch(() => {
-      if (active) setRepositoryStorageBlocked(true)
+      if (!active) return
+      setRepositoryState('unavailable')
+      setRefreshContext(refreshContextAfterRepositoryUnavailable)
     })
     return () => { active = false; activeRefreshController.current?.abort() }
   }, [storage])
@@ -354,13 +393,17 @@ export default function App() {
   const refresh = async () => {
     const repository = repositoryRef.current
     const generation = refreshContext.generation
-    const reportRefresh = (text: string, kind?: ScopedRefreshFeedback['kind']) => setRefreshContext((context) => refreshContextWithFeedback(context, generation, text, kind))
-    if (!repository) { reportRefresh('Your local database is still getting ready. Sample content remains available.', 'repository-readiness'); return }
+    const configurationFingerprint = refreshContext.configurationFingerprint
+    const reportRefresh = (text: string, kind?: ScopedRefreshFeedback['kind']) => setRefreshContext((context) => refreshContextWithFeedback(context, generation, configurationFingerprint, text, kind))
+    if (!repository) {
+      reportRefresh(repositoryState === 'unavailable' ? REPOSITORY_UNAVAILABLE_MESSAGE : 'Your local database is still getting ready. Sample content remains available.', repositoryState === 'unavailable' ? 'repository-unavailable' : 'repository-readiness')
+      return
+    }
     const controller = new AbortController()
     activeRefreshController.current = controller
     setRefreshing(true)
     try {
-      const result = await refreshConfiguredSources(repository, preferences.sources, { blockedNames: preferences.blockedSources, lowPriorityNames: preferences.lowPrioritySources, signal: controller.signal })
+      const result = await refreshConfiguredSources(repository, preferences.sources, { blockedNames: preferences.blockedSources, lowPriorityNames: preferences.lowPrioritySources, configurationFingerprint, signal: controller.signal })
       if (result.cancelled || controller.signal.aborted) return
       setSourceHealth(repository.listSourceHealth())
       setArticles(repository.listArticles())
@@ -376,24 +419,30 @@ export default function App() {
   const savePreferences = () => {
     const sourceConfigurationChanged = eligibleSourceConfigurationChanged(preferences, draft)
     if (sourceConfigurationChanged) activeRefreshController.current?.abort()
-    const pendingSourceIds = pendingSourceIdsAfterSave(preferences, draft)
+    const nextPreferences = sourceConfigurationChanged ? { ...draft, sourceConfigurationId: createSourceConfigurationId() } : draft
+    const pendingSourceIds = pendingSourceIdsAfterSave(preferences, nextPreferences)
+    const nextConfigurationFingerprint = sourcePreferencesFingerprint(nextPreferences)
     const repository = repositoryRef.current
     if (repository) {
-      const reset = applySourceHealthReset(repository, pendingSourceIds)
+      const reset = applySourceHealthReset(repository, pendingSourceIds, nextConfigurationFingerprint)
       setSourceHealth(reset.health)
       if (!reset.persisted) setRepositoryStorageBlocked(true)
-    } else {
-      for (const sourceId of pendingSourceIds) pendingSourceHealthResets.current.add(sourceId)
+    } else if (sourceConfigurationChanged) {
+      pendingSourceHealthReset.current = { sourceIds: pendingSourceIds, configurationFingerprint: nextConfigurationFingerprint }
     }
-    setRefreshContext((context) => refreshContextAfterSourceSave(context, preferences, draft))
-    setPreferences(draft)
-    const persisted = writeItem(storage, PREFERENCES_KEY, JSON.stringify(draft)) && writeItem(storage, ONBOARDED_KEY, 'true')
+    setRefreshContext((context) => refreshContextAfterSourceSave(context, preferences, nextPreferences))
+    setPreferences(nextPreferences)
+    setDraft(nextPreferences)
+    const persisted = writeItem(storage, PREFERENCES_KEY, JSON.stringify(nextPreferences)) && writeItem(storage, ONBOARDED_KEY, 'true')
     setProfileStorageBlocked(!persisted)
     setShowPreferences(false)
   }
   const openPreferences = () => setShowPreferences(true)
-  const refreshNote = visibleRefreshFeedback(refreshContext.feedback, refreshContext.generation)
-  const currentSourceHealth = useMemo(() => selectedHealth(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, sourceHealth), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, sourceHealth])
+  const configurationFingerprint = sourcePreferencesFingerprint(preferences)
+  const visibleSourceHealth = useMemo(() => sourceHealthForConfiguration(sourceHealth, configurationFingerprint), [configurationFingerprint, sourceHealth])
+  const refreshNote = visibleRefreshFeedback(refreshContext.feedback, refreshContext.generation, configurationFingerprint)
+  const repositoryNotice = repositoryStatusMessage(repositoryState, repositoryStorageBlocked)
+  const currentSourceHealth = useMemo(() => selectedHealth(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, visibleSourceHealth), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, visibleSourceHealth])
   const lastLiveUpdated = useMemo(() => latestDate(currentSourceHealth.map((entry) => entry.lastLiveAt)), [currentSourceHealth])
   const lastRefreshAttempt = useMemo(() => latestDate(currentSourceHealth.filter((entry) => entry.state !== 'unavailable').map((entry) => entry.checkedAt)), [currentSourceHealth])
   const fallbackAttempt = fallbackAttemptStatus(lastRefreshAttempt, lastLiveUpdated)
@@ -408,13 +457,13 @@ export default function App() {
   return <div className="app-shell">
     <aside className="rail" aria-label="Primary navigation"><a className="brand" href="#top" aria-label="Northstar Brief home"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>northstar</span></a><nav><a className="nav-item active" href="#brief"><span className="nav-dot" />Morning brief</a><a className="nav-item" href="#markets">Markets</a><a className="nav-item" href="#technology">Technology</a><a className="nav-item" href="#world">World</a><a className="nav-item" href="#plan">Day plan</a></nav><div className="rail-footer"><button className="nav-item button-link" onClick={openPreferences}><Icon name="settings" size={16} />Preferences</button><p className="local-status"><span /> Local-first desk<br /><small>SQLite-backed article history</small></p></div></aside>
     <main id="top">
-      <header className="topbar"><div className="date-block"><p>Wednesday · September 3</p><span>YOUR {preferences.analysisStyle.toUpperCase()} DESK</span></div><label className="search-box"><Icon name="search" size={17} /><input name="history-search" ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search locally stored articles..." aria-label="Search locally stored briefing history" /><kbd>⌘ K</kbd></label><div className="top-actions"><button className="icon-button" onClick={() => setHistoryOpen(true)} aria-label="Open briefing history"><Icon name="history" /></button><button className="refresh-button" onClick={() => void refresh()} disabled={refreshing} aria-label={refreshing ? 'Refreshing selected sources' : 'Refresh latest selected sources'}><Icon name="refresh" /><span>{refreshing ? 'Refreshing sources...' : 'Refresh latest'}</span></button></div></header>
+      <header className="topbar"><div className="date-block"><p>Wednesday · September 3</p><span>YOUR {preferences.analysisStyle.toUpperCase()} DESK</span></div><label className="search-box"><Icon name="search" size={17} /><input name="history-search" ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search locally stored articles..." aria-label="Search locally stored briefing history" /><kbd>⌘ K</kbd></label><div className="top-actions"><button className="icon-button" onClick={() => setHistoryOpen(true)} aria-label="Open briefing history"><Icon name="history" /></button><button className="refresh-button" onClick={() => void refresh()} disabled={refreshing || repositoryState === 'unavailable'} aria-label={repositoryState === 'unavailable' ? 'Refresh unavailable because the local database could not start' : refreshing ? 'Refreshing selected sources' : 'Refresh latest selected sources'}><Icon name="refresh" /><span>{repositoryState === 'unavailable' ? 'Refresh unavailable' : refreshing ? 'Refreshing sources...' : 'Refresh latest'}</span></button></div></header>
       {query && <div className="search-feedback" role="status">Searching {articles.length} locally stored article{articles.length === 1 ? '' : 's'} · {matchingHistory.length} match{matchingHistory.length === 1 ? '' : 'es'} · no live answer is generated.</div>}
       <div className="status-line"><span className="status-signal" />{refreshStatus(preferences.updateCadence, lastLiveUpdated)}<button onClick={openPreferences}>Configure automation <Icon name="arrow" size={14} /></button></div>
       {fallbackAttempt && <div className="refresh-attempt-note" role="status">{fallbackAttempt}</div>}
-      <SourceSummary selectedSources={preferences.sources} blockedSources={preferences.blockedSources} lowPrioritySources={preferences.lowPrioritySources} health={sourceHealth} onOpen={openPreferences} />
-      {refreshNote && <div className="search-feedback" role="status">{refreshNote}</div>}
-      {repositoryStorageBlocked && <div className="search-feedback" role="status">Local database persistence is unavailable · refreshed articles and source status apply to this session only.</div>}
+      <SourceSummary selectedSources={preferences.sources} blockedSources={preferences.blockedSources} lowPrioritySources={preferences.lowPrioritySources} health={visibleSourceHealth} onOpen={openPreferences} />
+      {refreshNote && refreshNote !== repositoryNotice && <div className="search-feedback" role="status">{refreshNote}</div>}
+      {repositoryNotice && <div className="search-feedback" role="status">{repositoryNotice}</div>}
       {profileStorageBlocked && <div className="search-feedback" role="status">Profile persistence is unavailable · your preference changes apply to this session only.</div>}
       <section id="brief" className="hero-grid"><div className="hero-copy"><p className="eyebrow">Morning synopsis · {preferences.analysisStyle}</p><h1>Find the signal<br /><em>before the noise.</em></h1><p className="synopsis">{personalizedSynopsis}</p><div className="listen-row"><button className="primary-button" onClick={() => speak(personalizedSynopsis)}><Icon name="volume" />Listen to quick brief</button>{speechState === 'speaking' || speechState === 'paused' ? <><button className="secondary-button compact" onClick={togglePause}>{speechState === 'paused' ? 'Resume' : 'Pause'}</button><button className="secondary-button compact" onClick={stopSpeech}><Icon name="stop" />Stop</button></> : null}<span className={`speech-status ${speechState}`}>{speechState === 'unsupported' ? 'Speech is unavailable in this browser.' : speechState === 'speaking' ? 'Now reading' : speechState === 'paused' ? 'Paused' : `${minutes} · ${preferences.voiceName} preference`}</span></div></div><div className="orb-panel" aria-label="Animated voice focal point"><div className={`orb ${speechState === 'speaking' ? 'speaking' : ''}`}><div className="orb-core"><Icon name="spark" size={28} /></div><span className="orb-ring ring-one" /><span className="orb-ring ring-two" /></div><div className="waveform" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--delay': `${i * 45}ms`, '--height': `${18 + ((i * 17) % 42)}px` } as React.CSSProperties} />)}</div><p>{speechState === 'speaking' ? 'Northstar is reading your brief' : `${preferences.voiceName} voice preference · browser synthesis`}</p></div></section>
       <section id="markets" className="dashboard-section"><SectionHeader eyebrow="Overnight pricing · local sample" title="Market pulse" action={<button className="text-button" onClick={() => speak('Market pulse. ' + marketRows.map((row) => row.announcement).join(' '))}>Read section <Icon name="volume" size={15} /></button>} /><div className="metric-grid">{marketRows.map((row) => <article key={row.label} className="metric-card" aria-label={row.announcement}><p>{row.label}</p><strong>{row.value}</strong><span className={`metric-change ${row.tone}`}><b aria-hidden="true">{row.tone === 'positive' ? '↑' : '!'}</b>{row.change} <em>{row.trend}</em></span></article>)}</div></section>
@@ -423,6 +472,6 @@ export default function App() {
       <footer><span>Northstar Brief stores articles and source status in a local SQLite database.</span><span>Public feeds are optional. Sample fallback stays available when a source is offline; calendar, email, and background jobs are not connected.</span></footer>
     </main>
     {historyOpen && <HistoryDrawer items={matchingHistory} query={query} onClose={() => setHistoryOpen(false)} onRead={speak} />}
-    {showPreferences && <div className="dialog-backdrop"><PreferencesPanel saved={preferences} draft={draft} setDraft={setDraft} onSave={savePreferences} onClose={() => setShowPreferences(false)} sourceHealth={sourceHealth} /></div>}
+    {showPreferences && <div className="dialog-backdrop"><PreferencesPanel saved={preferences} draft={draft} setDraft={setDraft} onSave={savePreferences} onClose={() => setShowPreferences(false)} sourceHealth={visibleSourceHealth} /></div>}
   </div>
 }

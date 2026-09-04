@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fetchHackerNews, parseRss, refreshConfiguredSources, sampleArticles } from './ingestion'
+import { fetchHackerNews, parseRss, refreshConfiguredSources, sampleArticles, sourceConfigurationFingerprint } from './ingestion'
 import { BRIEF_DATABASE_KEY, restoreSqliteBriefRepository, SqliteBriefRepository, type BriefRepository, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
 import { safeWebUrl } from './source-url'
 
@@ -49,6 +49,18 @@ describe('source parsers', () => {
 
     expect(articles).toEqual([expect.objectContaining({ id: 'hacker-news:101', title: 'Healthy story' })])
   })
+
+  it('retains healthy Hacker News stories when another item decodes to null', async () => {
+    const fetcher = async (url: string) => {
+      if (url.endsWith('topstories.json')) return { ok: true, status: 200, json: async () => [101, 102], text: async () => '' }
+      if (url.endsWith('/101.json')) return { ok: true, status: 200, json: async () => ({ id: 101, type: 'story', title: 'Healthy story', time: 1_788_422_400 }), text: async () => '' }
+      return { ok: true, status: 200, json: async () => null, text: async () => '' }
+    }
+
+    const articles = await fetchHackerNews({ id: 'hacker-news', name: 'Hacker News', kind: 'hacker-news', endpoint: 'https://hacker-news.firebaseio.com/v0/topstories.json' }, fetcher)
+
+    expect(articles).toEqual([expect.objectContaining({ id: 'hacker-news:101', title: 'Healthy story' })])
+  })
 })
 
 class RecordingRepository implements BriefRepository {
@@ -80,12 +92,14 @@ describe('ingestion failure handling', () => {
     const repository = new RecordingRepository()
     const priorLive: StoredArticle = { id: 'hacker-news:99', sourceId: 'hacker-news', sourceName: 'Hacker News', title: 'Saved live story', summary: 'Still searchable', url: 'https://news.ycombinator.com/item?id=99', publishedAt: '2026-09-02T09:00:00.000Z', category: 'Technology', origin: 'live' }
     repository.saveArticles([...sampleArticles, priorLive])
-    repository.saveSourceHealth({ sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: 'Previously refreshed.', articleCount: 1, checkedAt: '2026-09-02T09:01:00.000Z', lastLiveAt: '2026-09-02T09:01:00.000Z' })
+    repository.saveSourceHealth({ sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: 'Previously refreshed.', articleCount: 1, checkedAt: '2026-09-02T09:01:00.000Z', lastLiveAt: '2026-09-02T09:01:00.000Z', configurationFingerprint: sourceConfigurationFingerprint(['Hacker News']) })
     const originalIds = repository.articles.map((article) => article.id)
 
-    const result = await refreshConfiguredSources(repository, ['Hacker News'], { fetcher: async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }) })
+    const configurationFingerprint = sourceConfigurationFingerprint(['Hacker News'], [], [], 'saved-configuration')
+    const result = await refreshConfiguredSources(repository, ['Hacker News'], { configurationFingerprint, fetcher: async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }) })
 
     expect(result.health).toEqual([expect.objectContaining({ sourceName: 'Hacker News', state: 'fallback', articleCount: 0, lastLiveAt: '2026-09-02T09:01:00.000Z', detail: expect.stringContaining('saved live history was kept') })])
+    expect(result.health[0]?.configurationFingerprint).toBe(configurationFingerprint)
     expect(repository.articles.map((article) => article.id)).toEqual(originalIds)
     expect(repository.articles.filter((article) => article.origin === 'sample')).toEqual(sampleArticles)
     expect(repository.articles).toContainEqual(priorLive)
@@ -206,10 +220,10 @@ describe('SQLite repository', () => {
     const repository = new SqliteBriefRepository(new SQL.Database())
     repository.upsertSource(rssSource)
     repository.saveArticles([{ id: 'article-1', sourceId: rssSource.id, sourceName: rssSource.name, title: 'Stored story', summary: 'A local record', url: 'javascript:alert(1)', publishedAt: '2026-09-03T09:00:00.000Z', category: 'Technology', origin: 'live' }])
-    repository.saveSourceHealth({ sourceId: rssSource.id, sourceName: rssSource.name, state: 'live', detail: '1 live article stored locally.', articleCount: 1, checkedAt: '2026-09-03T09:01:00.000Z', lastLiveAt: '2026-09-03T09:01:00.000Z' })
+    repository.saveSourceHealth({ sourceId: rssSource.id, sourceName: rssSource.name, state: 'live', detail: '1 live article stored locally.', articleCount: 1, checkedAt: '2026-09-03T09:01:00.000Z', lastLiveAt: '2026-09-03T09:01:00.000Z', configurationFingerprint: 'test-source-configuration' })
     expect(repository.countArticles()).toBe(1)
     expect(repository.listArticles('stored')).toEqual([expect.objectContaining({ title: 'Stored story', url: null })])
-    expect(repository.listSourceHealth()).toEqual([expect.objectContaining({ sourceName: 'Test RSS', state: 'live', lastLiveAt: '2026-09-03T09:01:00.000Z' })])
+    expect(repository.listSourceHealth()).toEqual([expect.objectContaining({ sourceName: 'Test RSS', state: 'live', lastLiveAt: '2026-09-03T09:01:00.000Z', configurationFingerprint: 'test-source-configuration' })])
     repository.saveArticles([{ id: 'article-2', sourceId: rssSource.id, sourceName: rssSource.name, title: 'Later story', summary: 'New local record', url: 'https://example.com/later', publishedAt: '2026-09-03T10:00:00.000Z', category: 'Technology', origin: 'live' }])
     expect(repository.listArticles()).toHaveLength(2)
   })

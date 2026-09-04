@@ -35,6 +35,7 @@ export interface SourceHealth {
   articleCount: number
   checkedAt: string
   lastLiveAt: string | null
+  configurationFingerprint: string | null
 }
 
 export interface BriefRepository {
@@ -86,12 +87,15 @@ export class SqliteBriefRepository implements BriefRepository {
       CREATE TABLE IF NOT EXISTS source_health (
         source_id TEXT PRIMARY KEY, source_name TEXT NOT NULL, state TEXT NOT NULL,
         detail TEXT NOT NULL, article_count INTEGER NOT NULL, checked_at TEXT NOT NULL,
-        last_live_at TEXT
+        last_live_at TEXT, configuration_fingerprint TEXT
       );
     `)
     const healthColumns = rows<{ name: string }>(this.database, 'PRAGMA table_info(source_health)')
     if (!healthColumns.some((column) => column.name === 'last_live_at')) {
       this.database.run('ALTER TABLE source_health ADD COLUMN last_live_at TEXT')
+    }
+    if (!healthColumns.some((column) => column.name === 'configuration_fingerprint')) {
+      this.database.run('ALTER TABLE source_health ADD COLUMN configuration_fingerprint TEXT')
     }
     this.database.run("UPDATE source_health SET last_live_at = checked_at WHERE state = 'live' AND last_live_at IS NULL")
   }
@@ -143,19 +147,20 @@ export class SqliteBriefRepository implements BriefRepository {
 
   saveSourceHealth(health: SourceHealth) {
     this.database.run(
-      `INSERT INTO source_health (source_id, source_name, state, detail, article_count, checked_at, last_live_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO source_health (source_id, source_name, state, detail, article_count, checked_at, last_live_at, configuration_fingerprint)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(source_id) DO UPDATE SET source_name = excluded.source_name, state = excluded.state,
          detail = excluded.detail, article_count = excluded.article_count, checked_at = excluded.checked_at,
-         last_live_at = excluded.last_live_at`,
-      [health.sourceId, health.sourceName, health.state, health.detail, health.articleCount, health.checkedAt, health.lastLiveAt],
+         last_live_at = excluded.last_live_at, configuration_fingerprint = excluded.configuration_fingerprint`,
+      [health.sourceId, health.sourceName, health.state, health.detail, health.articleCount, health.checkedAt, health.lastLiveAt, health.configurationFingerprint],
     )
   }
 
   listSourceHealth(): SourceHealth[] {
     return rows<Record<string, unknown>>(this.database, `
       SELECT source_id AS sourceId, source_name AS sourceName, state, detail,
-        article_count AS articleCount, checked_at AS checkedAt, last_live_at AS lastLiveAt FROM source_health
+        article_count AS articleCount, checked_at AS checkedAt, last_live_at AS lastLiveAt,
+        configuration_fingerprint AS configurationFingerprint FROM source_health
       ORDER BY source_name ASC
     `).map((health) => ({
       sourceId: String(health.sourceId),
@@ -165,6 +170,7 @@ export class SqliteBriefRepository implements BriefRepository {
       articleCount: Number(health.articleCount),
       checkedAt: String(health.checkedAt),
       lastLiveAt: health.lastLiveAt ? String(health.lastLiveAt) : null,
+      configurationFingerprint: health.configurationFingerprint ? String(health.configurationFingerprint) : null,
     }))
   }
 

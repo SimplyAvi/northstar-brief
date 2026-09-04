@@ -5,12 +5,15 @@ import { createRssBridgeMiddleware, handleRssBridgeRequest } from './rss-bridge'
 describe('local RSS bridge', () => {
   it('fetches an allowlisted RSS source server-side', async () => {
     const requested: string[] = []
-    const result = await handleRssBridgeRequest('GET', '/api/rss/arxiv-ai', async (url) => {
+    let redirect: string | undefined
+    const result = await handleRssBridgeRequest('GET', '/api/rss/arxiv-ai', async (url, options) => {
       requested.push(url)
+      redirect = options.redirect
       return { ok: true, status: 200, text: async () => '<rss><channel /></rss>' }
     })
 
     expect(requested).toEqual(['https://export.arxiv.org/rss/cs.AI'])
+    expect(redirect).toBe('manual')
     expect(result).toEqual(expect.objectContaining({ status: 200, body: '<rss><channel /></rss>' }))
     expect(result?.headers['Content-Type']).toContain('application/rss+xml')
   })
@@ -57,12 +60,23 @@ describe('local RSS bridge', () => {
 
   it('bounds a stalled upstream request', async () => {
     let signal: AbortSignal | undefined
-    const result = await handleRssBridgeRequest('GET', '/api/rss/arxiv-ai', (_url, requestSignal) => {
-      signal = requestSignal
+    const result = await handleRssBridgeRequest('GET', '/api/rss/arxiv-ai', (_url, options) => {
+      signal = options.signal
       return new Promise<never>(() => undefined)
     }, 5)
 
     expect(result).toEqual(expect.objectContaining({ status: 504, body: 'RSS source timed out' }))
     expect(signal?.aborted).toBe(true)
+  })
+
+  it('rejects upstream redirects instead of following an unvalidated destination', async () => {
+    let redirect: string | undefined
+    const result = await handleRssBridgeRequest('GET', '/api/rss/arxiv-ai', async (_url, options) => {
+      redirect = options.redirect
+      return { ok: false, status: 302, text: async () => '' }
+    })
+
+    expect(redirect).toBe('manual')
+    expect(result).toEqual(expect.objectContaining({ status: 502, body: 'RSS source returned 302' }))
   })
 })

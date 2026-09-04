@@ -12,7 +12,12 @@ export interface RssBridgeFetchResponse {
   text(): Promise<string>
 }
 
-export type RssBridgeFetcher = (url: string, signal: AbortSignal) => Promise<RssBridgeFetchResponse>
+export interface RssBridgeFetchOptions {
+  signal: AbortSignal
+  redirect: 'manual'
+}
+
+export type RssBridgeFetcher = (url: string, options: RssBridgeFetchOptions) => Promise<RssBridgeFetchResponse>
 
 export interface RssBridgeResponse {
   status: number
@@ -26,8 +31,8 @@ const responseHeaders = {
   'X-Content-Type-Options': 'nosniff',
 }
 
-async function defaultFetcher(url: string, signal: AbortSignal): Promise<RssBridgeFetchResponse> {
-  return fetch(url, { headers: { Accept: 'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8' }, signal })
+async function defaultFetcher(url: string, options: RssBridgeFetchOptions): Promise<RssBridgeFetchResponse> {
+  return fetch(url, { headers: { Accept: 'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8' }, ...options })
 }
 
 export async function handleRssBridgeRequest(
@@ -57,7 +62,7 @@ export async function handleRssBridgeRequest(
   })
   try {
     return await Promise.race([(async () => {
-      const upstream = await fetcher(upstreamUrl, controller.signal)
+      const upstream = await fetcher(upstreamUrl, { signal: controller.signal, redirect: 'manual' })
       if (!upstream.ok) return { status: 502, headers: responseHeaders, body: `RSS source returned ${upstream.status}` }
       const body = await upstream.text()
       if (!body.trim()) return { status: 502, headers: responseHeaders, body: 'RSS source returned an empty response' }

@@ -26,6 +26,7 @@ export interface RefreshResult {
 export interface RefreshOptions {
   blockedNames?: string[]
   lowPriorityNames?: string[]
+  configurationFingerprint?: string
   fetcher?: Fetcher
   timeoutMs?: number
   signal?: AbortSignal
@@ -48,6 +49,15 @@ export function selectPublicSources(selectedNames: string[], blockedNames: strin
   return publicSources
     .filter((source) => selected.has(source.name.toLowerCase()) && !blocked.has(source.name.toLowerCase()))
     .sort((left, right) => Number(lowPriority.has(left.name.toLowerCase())) - Number(lowPriority.has(right.name.toLowerCase())))
+}
+
+export function sourceConfigurationFingerprint(selectedNames: string[], blockedNames: string[] = [], lowPriorityNames: string[] = [], configurationId = 'legacy'): string {
+  const lowPriority = normalizedSourceNames(lowPriorityNames)
+  const sources = selectPublicSources(selectedNames, blockedNames, lowPriorityNames).map((source) => ({
+    id: source.id,
+    priority: lowPriority.has(source.name.toLowerCase()) ? 'lower' : 'standard',
+  }))
+  return `source-config-v1:${JSON.stringify({ configurationId, sources })}`
 }
 
 function decodeText(value: string): string {
@@ -90,22 +100,26 @@ export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, li
   const storyResults = await Promise.allSettled(ids.slice(0, limit).map(async (id) => {
     const item = await fetcher(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { signal })
     if (!item.ok) throw new Error(`Hacker News item ${id} returned ${item.status}`)
-    return item.json() as Promise<HackerNewsItem>
+    const story = await item.json()
+    if (!story || typeof story !== 'object' || Array.isArray(story)) throw new Error(`Hacker News item ${id} was unavailable`)
+    return story as HackerNewsItem
   }))
   const stories = storyResults.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
   return stories.flatMap((story) => {
-    const title = story.type === 'story' ? story.title?.trim() : undefined
-    const discussion = typeof story.id === 'number' ? `https://news.ycombinator.com/item?id=${story.id}` : undefined
-    const url = safeWebUrl(story.url) ?? safeWebUrl(discussion)
-    if (!title || !url || typeof story.id !== 'number') return []
+    const id = typeof story.id === 'number' && Number.isFinite(story.id) ? story.id : undefined
+    const title = story.type === 'story' && typeof story.title === 'string' ? story.title.trim() : undefined
+    const discussion = id === undefined ? undefined : `https://news.ycombinator.com/item?id=${id}`
+    const url = safeWebUrl(typeof story.url === 'string' ? story.url : undefined) ?? safeWebUrl(discussion)
+    if (!title || !url || id === undefined) return []
+    const date = new Date(typeof story.time === 'number' && Number.isFinite(story.time) ? story.time * 1000 : 0)
     return [{
-      id: `${source.id}:${story.id}`,
+      id: `${source.id}:${id}`,
       sourceId: source.id,
       sourceName: source.name,
       title,
-      summary: decodeText(story.text ?? '') || 'Hacker News discussion and source link.',
+      summary: decodeText(typeof story.text === 'string' ? story.text : '') || 'Hacker News discussion and source link.',
       url,
-      publishedAt: new Date((story.time ?? 0) * 1000).toISOString(),
+      publishedAt: Number.isNaN(date.valueOf()) ? new Date(0).toISOString() : date.toISOString(),
       category: 'Technology',
       origin: 'live' as const,
     }]
@@ -121,6 +135,7 @@ export async function refreshConfiguredSources(
   const timeoutMs = options.timeoutMs ?? SOURCE_REFRESH_TIMEOUT_MS
   const checkedAt = new Date().toISOString()
   const active = selectPublicSources(selectedNames, options.blockedNames, options.lowPriorityNames)
+  const configurationFingerprint = options.configurationFingerprint ?? sourceConfigurationFingerprint(selectedNames, options.blockedNames, options.lowPriorityNames)
   const staged: Array<{ source: StoredSource; articles: StoredArticle[]; health: SourceHealth }> = []
   const previousHealth = new Map(repository.listSourceHealth().map((entry) => [entry.sourceId, entry]))
   for (const source of active) {
@@ -131,14 +146,14 @@ export async function refreshConfiguredSources(
         : parseRss(await fetchRss(source, fetcher, signal), source), options.signal)
       if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
       if (!articles.length) throw new Error('The source returned no usable articles')
-      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'live' as const, detail: `${articles.length} live article${articles.length === 1 ? '' : 's'} fetched and stored in local history.`, articleCount: articles.length, checkedAt, lastLiveAt: checkedAt }
+      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'live' as const, detail: `${articles.length} live article${articles.length === 1 ? '' : 's'} fetched and stored in local history.`, articleCount: articles.length, checkedAt, lastLiveAt: checkedAt, configurationFingerprint }
       staged.push({ source, articles, health: sourceHealth })
     } catch (error) {
       if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
       const detail = error instanceof Error ? error.message : 'The source could not be reached'
       const previous = previousHealth.get(source.id)
       const lastLiveAt = previous?.lastLiveAt ?? (previous?.state === 'live' ? previous.checkedAt : null)
-      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'fallback' as const, detail: `Live refresh unavailable: ${detail}. Local demo samples remain available and saved live history was kept.`, articleCount: 0, checkedAt, lastLiveAt }
+      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'fallback' as const, detail: `Live refresh unavailable: ${detail}. Local demo samples remain available and saved live history was kept.`, articleCount: 0, checkedAt, lastLiveAt, configurationFingerprint }
       staged.push({ source, articles: [], health: sourceHealth })
     }
   }

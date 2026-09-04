@@ -11,6 +11,7 @@ export type VoiceName = (typeof voiceNames)[number]
 export type Topic = (typeof topics)[number]
 
 export interface Preferences {
+  sourceConfigurationId: string
   interests: Topic[]
   customInterests: string[]
   sources: string[]
@@ -35,6 +36,7 @@ export const MONTHLY_BUDGET_MIN = 0
 export const MONTHLY_BUDGET_MAX = 20
 
 export const defaultPreferences: Preferences = {
+  sourceConfigurationId: 'initial-source-configuration-v1',
   interests: ['AI infrastructure', 'Markets', 'US policy'],
   customInterests: [],
   sources: ['Reuters', 'Financial Times', 'Hacker News'],
@@ -104,12 +106,23 @@ function budget(value: unknown, fallback: number): number {
   return Math.min(MONTHLY_BUDGET_MAX, Math.max(MONTHLY_BUDGET_MIN, value))
 }
 
+function sourceConfigurationId(value: unknown): string {
+  if (typeof value !== 'string') return defaultPreferences.sourceConfigurationId
+  const normalized = value.trim()
+  return /^[a-zA-Z0-9-]{1,100}$/.test(normalized) ? normalized : defaultPreferences.sourceConfigurationId
+}
+
+export function createSourceConfigurationId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+}
+
 export function normalizePreferences(value: unknown): Preferences {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return defaultPreferences
   const record = value as Record<string, unknown>
   const storedInterests = stringList(record.interests, defaultPreferences.interests)
   const storedCustomInterests = stringList(record.customInterests, defaultPreferences.customInterests)
   return {
+    sourceConfigurationId: sourceConfigurationId(record.sourceConfigurationId),
     interests: [...new Set(storedInterests.map(matchTopic).filter((topic): topic is Topic => Boolean(topic)))],
     customInterests: [...new Set([...storedInterests.filter((item) => !matchTopic(item)), ...storedCustomInterests])],
     sources: stringList(record.sources, defaultPreferences.sources),

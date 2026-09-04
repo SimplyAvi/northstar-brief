@@ -128,6 +128,7 @@ describe('normalizePreferences', () => {
   it('round-trips a fully valid saved profile', () => {
     const saved: Preferences = {
       ...defaultPreferences,
+      sourceConfigurationId: 'persisted-source-configuration',
       interests: ['Energy'],
       blockedSources: ['Tabloid'],
       lowPrioritySources: ['Blog'],
