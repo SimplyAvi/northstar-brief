@@ -442,6 +442,22 @@ describe('SQLite repository', () => {
     expect(reopened.listArticles()).toEqual([sampleArticles[0]])
   })
 
+  it('recovers a malformed active snapshot containing structured-clone Blob data', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const malformed = { generation: 4, data: new Blob(['broken']) }
+    const store = new MemorySnapshotStore(malformed)
+
+    const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    repository.saveArticles([sampleArticles[0]])
+
+    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_NOTICE)
+    expect(store.quarantined).toEqual([{ snapshot: malformed, source: 'indexeddb' }])
+    expect(await repository.persist()).toBe(true)
+    const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    expect(reopened.listArticles()).toEqual([sampleArticles[0]])
+  })
+
   it('does not let delayed quarantine delete or replace a newer snapshot', async () => {
     const initSqlJs = (await import('sql.js')).default
     const SQL = await initSqlJs()
@@ -481,7 +497,7 @@ describe('SQLite repository', () => {
     expect(await store.load()).toBe(corrupt)
   })
 
-  it('quarantines a corrupt legacy snapshot before removing it', async () => {
+  it('quarantines a corrupt legacy snapshot while preserving the original copy', async () => {
     const initSqlJs = (await import('sql.js')).default
     const SQL = await initSqlJs()
     const corrupt = btoa('not a sqlite database')
@@ -497,8 +513,10 @@ describe('SQLite repository', () => {
 
     expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_NOTICE)
     expect(store.quarantined).toEqual([expect.objectContaining({ source: 'legacy-localstorage' })])
-    expect(stored).toBeNull()
+    expect(stored).toBe(corrupt)
     expect(await repository.persist()).toBe(true)
+    const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store, legacyStorage)
+    expect(reopened.recoveryNotice).toBeNull()
   })
 
   it('preserves a newer legacy snapshot written during corrupt snapshot quarantine', async () => {
@@ -530,6 +548,7 @@ describe('SQLite repository', () => {
     let binary = ''
     for (const byte of (sourceStore.snapshot as DatabaseSnapshotRecord).data) binary += String.fromCharCode(byte)
     let legacySnapshot: string | null = btoa(binary)
+    const originalLegacySnapshot = legacySnapshot
     const destinationStore = new MemorySnapshotStore()
     const legacyStorage = {
       getItem: (key: string) => key === BRIEF_DATABASE_KEY ? legacySnapshot : null,
@@ -540,7 +559,7 @@ describe('SQLite repository', () => {
 
     expect(migrated.listArticles()).toEqual([sampleArticles[0]])
     expect((destinationStore.snapshot as DatabaseSnapshotRecord).data).toBeInstanceOf(Uint8Array)
-    expect(legacySnapshot).toBeNull()
+    expect(legacySnapshot).toBe(originalLegacySnapshot)
   })
 
   it('preserves a newer legacy snapshot written during migration', async () => {

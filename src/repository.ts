@@ -79,7 +79,7 @@ export type DatabaseSnapshotSaveResult =
   | { status: 'saved'; generation: number }
   | { status: 'conflict'; generation: number | null }
 
-type LegacyDatabaseStorage = Pick<Storage, 'getItem'> & Partial<Pick<Storage, 'removeItem'>>
+type LegacyDatabaseStorage = Pick<Storage, 'getItem'>
 type DatabaseFactory = (data?: Uint8Array) => Database
 
 function decode(value: string): Uint8Array | undefined {
@@ -98,67 +98,32 @@ function snapshotBytes(value: unknown): Uint8Array | undefined {
   return undefined
 }
 
+function snapshotRecordGeneration(value: unknown): number | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const generation = (value as Record<string, unknown>).generation
+  return Number.isSafeInteger(generation) && Number(generation) >= 0 ? Number(generation) : undefined
+}
+
 function databaseSnapshot(value: unknown): DatabaseSnapshotRecord | undefined {
   const legacyData = snapshotBytes(value)
   if (legacyData) return { generation: 0, data: legacyData }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const generation = snapshotRecordGeneration(value)
+  if (generation === undefined) return undefined
   const record = value as Record<string, unknown>
   const data = snapshotBytes(record.data)
-  return Number.isSafeInteger(record.generation) && Number(record.generation) >= 0 && data
-    ? { generation: Number(record.generation), data }
-    : undefined
-}
-
-function structuredCloneKey(value: unknown): string | undefined {
-  const seen = new Map<object, number>()
-  let supported = true
-  const frame = (tag: string, payload: string) => `${tag.length}:${tag}:${payload.length}:${payload}`
-  const encode = (candidate: unknown): string => {
-    if (candidate === null) return 'null'
-    if (candidate === undefined) return 'undefined'
-    if (typeof candidate === 'string') return frame('string', candidate)
-    if (typeof candidate === 'boolean') return candidate ? 'boolean:1' : 'boolean:0'
-    if (typeof candidate === 'number') {
-      if (Number.isNaN(candidate)) return 'number:nan'
-      if (Object.is(candidate, -0)) return 'number:-0'
-      return `number:${candidate}`
-    }
-    if (typeof candidate === 'bigint') return `bigint:${candidate}`
-    if (typeof candidate !== 'object') {
-      supported = false
-      return ''
-    }
-    const knownReference = seen.get(candidate)
-    if (knownReference !== undefined) return `reference:${knownReference}`
-    seen.set(candidate, seen.size)
-    const bytes = snapshotBytes(candidate)
-    if (bytes) return frame(Object.prototype.toString.call(candidate), Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''))
-    if (candidate instanceof Date) return `date:${candidate.valueOf()}`
-    if (candidate instanceof RegExp) return frame('regexp', `${candidate.source}/${candidate.flags}`)
-    if (candidate instanceof Map) return frame('map', Array.from(candidate, ([key, entry]) => frame('entry', encode(key) + encode(entry))).join(''))
-    if (candidate instanceof Set) return frame('set', Array.from(candidate, encode).join(''))
-    const tag = Object.prototype.toString.call(candidate)
-    if (tag !== '[object Object]' && tag !== '[object Array]') {
-      supported = false
-      return ''
-    }
-    const record = candidate as Record<string, unknown>
-    const entries = Object.keys(record).sort().map((key) => frame('property', frame('key', key) + encode(record[key]))).join('')
-    return frame(tag === '[object Array]' ? `array:${(candidate as unknown[]).length}` : 'object', entries)
-  }
-  const key = encode(value)
-  return supported ? key : undefined
+  return data ? { generation, data } : undefined
 }
 
 function snapshotFingerprint(value: unknown): string {
   const snapshot = databaseSnapshot(value)
-  const bytes = snapshot?.data ?? new TextEncoder().encode(structuredCloneKey(value) ?? String(value))
+  if (!snapshot) return `${snapshotRecordGeneration(value) ?? 'unknown'}:${Object.prototype.toString.call(value)}`
+  const bytes = snapshot.data
   let hash = 2166136261
   for (const byte of bytes) {
     hash ^= byte
     hash = Math.imul(hash, 16777619)
   }
-  return `${snapshot?.generation ?? 'unknown'}:${bytes.byteLength}-${(hash >>> 0).toString(16)}`
+  return `${snapshot.generation}:${bytes.byteLength}-${(hash >>> 0).toString(16)}`
 }
 
 export function snapshotsMatch(left: unknown, right: unknown): boolean {
@@ -168,8 +133,8 @@ export function snapshotsMatch(left: unknown, right: unknown): boolean {
     if (!leftSnapshot || !rightSnapshot || leftSnapshot.generation !== rightSnapshot.generation || leftSnapshot.data.byteLength !== rightSnapshot.data.byteLength) return false
     return leftSnapshot.data.every((byte, index) => byte === rightSnapshot.data[index])
   }
-  const leftKey = structuredCloneKey(left)
-  return leftKey !== undefined && leftKey === structuredCloneKey(right)
+  const leftGeneration = snapshotRecordGeneration(left)
+  return leftGeneration !== undefined && leftGeneration === snapshotRecordGeneration(right)
 }
 
 function rows<T>(database: Database, sql: string, params: (string | number)[] = []): T[] {
@@ -488,27 +453,20 @@ export class SqliteBriefRepository implements BriefRepository {
   }
 }
 
-function removeLegacySnapshot(storage: LegacyDatabaseStorage | undefined, expectedSnapshot: string) {
-  try {
-    if (storage?.getItem(BRIEF_DATABASE_KEY) === expectedSnapshot) storage.removeItem?.(BRIEF_DATABASE_KEY)
-  } catch {
-    return
-  }
-}
-
 async function recoverUnreadableSnapshot(
   createDatabase: DatabaseFactory,
   snapshotStore: DatabaseSnapshotStore | undefined,
   snapshot: unknown,
   source: 'indexeddb' | 'legacy-localstorage',
-  legacyStorage?: LegacyDatabaseStorage,
-  expectedLegacySnapshot?: string,
 ): Promise<SqliteBriefRepository> {
   if (snapshotStore) {
     try {
       await snapshotStore.quarantine(snapshot, source)
-      if (source === 'legacy-localstorage' && expectedLegacySnapshot !== undefined) removeLegacySnapshot(legacyStorage, expectedLegacySnapshot)
-      return new SqliteBriefRepository(createDatabase(), snapshotStore, DATABASE_RECOVERY_NOTICE)
+      const repository = new SqliteBriefRepository(createDatabase(), snapshotStore, DATABASE_RECOVERY_NOTICE, null, source === 'legacy-localstorage')
+      if (source === 'legacy-localstorage' && !await repository.persist()) {
+        return new SqliteBriefRepository(createDatabase(), undefined, DATABASE_RECOVERY_SESSION_NOTICE)
+      }
+      return repository
     } catch {
       return new SqliteBriefRepository(createDatabase(), undefined, DATABASE_RECOVERY_SESSION_NOTICE)
     }
@@ -553,14 +511,14 @@ export async function restoreSqliteBriefRepository(
 
   const data = decode(encoded)
   if (!data) {
-    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, new TextEncoder().encode(encoded), 'legacy-localstorage', legacyStorage, encoded)
+    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, new TextEncoder().encode(encoded), 'legacy-localstorage')
   }
   try {
     const repository = new SqliteBriefRepository(createDatabase(data), availableSnapshotStore, storageNotice, null, true)
-    if (availableSnapshotStore && await repository.persist()) removeLegacySnapshot(legacyStorage, encoded)
+    if (availableSnapshotStore) await repository.persist()
     return repository
   } catch {
-    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, data, 'legacy-localstorage', legacyStorage, encoded)
+    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, data, 'legacy-localstorage')
   }
 }
 
