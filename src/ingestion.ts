@@ -159,7 +159,10 @@ export async function refreshConfiguredSources(
         : await withSourceTimeout(source.name, timeoutMs, async (signal) => parseRss(await fetchRss(source, fetcher, signal), source), options.signal)
       if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
       if (!fetchedArticles.length) throw new Error('The source returned no usable articles')
-      const articles = fetchedArticles.map((article) => ({ ...article, configurationFingerprint }))
+      const articles = [...new Map(fetchedArticles.map((article) => [
+        article.id,
+        { ...article, configurationFingerprint },
+      ] as const)).values()]
       staged.push({ source, articles, failureDetail: null, previousLastLiveAt: null })
     } catch (error) {
       if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }

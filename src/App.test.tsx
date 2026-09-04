@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DraftSourceHealthList, initializeRepositoryOnce, pendingSourceIdsAfterSave, persistProfileChange, refreshContextAfterRepositoryReady, refreshContextAfterRepositoryUnavailable, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, repositoryStatusMessage, reselectedPublicSourceIds, resetSourceHealthToPending, sourceHealthForConfiguration, sourcePreferencesFingerprint, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
+import { DraftSourceHealthList, initializeRepositoryOnce, pendingSourceIdsAfterSave, persistProfileChange, PreferencesPanel, refreshContextAfterRepositoryReady, refreshContextAfterRepositoryUnavailable, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, repositoryStatusMessage, reselectedPublicSourceIds, resetSourceHealthToPending, sourceHealthForConfiguration, sourcePreferencesFingerprint, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
 import { defaultPreferences, PREFERENCES_KEY } from './preferences'
 import type { BriefRepository, SourceHealth } from './repository'
 
@@ -167,6 +167,28 @@ describe('selected source status', () => {
     expect(healthWrites).toBe(0)
     expect(persistenceWrites).toBe(0)
     expect(sourceChangeCommitted).toBe(false)
+  })
+
+  it('locks Preferences controls and announces an in-flight save', () => {
+    const output = renderToStaticMarkup(<PreferencesPanel saved={defaultPreferences} draft={defaultPreferences} setDraft={() => {}} onSave={async () => {}} onClose={() => {}} sourceHealth={health} saving saveError="" />)
+
+    expect(output).toContain('aria-busy="true"')
+    expect(output).toContain('role="status" aria-live="polite"')
+    expect(output).toContain('Editing and closing are temporarily unavailable')
+    expect(output.match(/<fieldset disabled="">/g)).toHaveLength(5)
+    expect(output).toMatch(/<button class="icon-button"[^>]*disabled=""/)
+    expect(output).toMatch(/<button class="primary-button"[^>]*disabled=""/)
+    expect(output).toContain('Saving local profile...')
+  })
+
+  it('shows a failed-save alert with the draft controls re-enabled', () => {
+    const error = 'Your changes were not saved. The previous local profile remains active; try saving again.'
+    const output = renderToStaticMarkup(<PreferencesPanel saved={defaultPreferences} draft={{ ...defaultPreferences, customInterests: ['Draft remains visible'] }} setDraft={() => {}} onSave={async () => {}} onClose={() => {}} sourceHealth={health} saving={false} saveError={error} />)
+
+    expect(output).toContain('role="alert"')
+    expect(output).toContain(error)
+    expect(output).toContain('value="Draft remains visible"')
+    expect(output).not.toContain('<fieldset disabled="">')
   })
 
   it('clears database-readiness feedback when the repository opens', () => {

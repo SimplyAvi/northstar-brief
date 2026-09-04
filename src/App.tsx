@@ -245,21 +245,23 @@ export function DraftSourceHealthList({ saved, draft, health }: { saved: SourceP
   return <SourceHealthList selectedSources={draft.sources} blockedSources={draft.blockedSources} lowPrioritySources={draft.lowPrioritySources} health={previewHealth} />
 }
 
-function PreferencesPanel({ saved, draft, setDraft, onSave, onClose, sourceHealth }: { saved: Preferences; draft: Preferences; setDraft: (preferences: Preferences) => void; onSave: () => Promise<void>; onClose: () => void; sourceHealth: SourceHealth[] }) {
+export function PreferencesPanel({ saved, draft, setDraft, onSave, onClose, sourceHealth, saving, saveError }: { saved: Preferences; draft: Preferences; setDraft: (preferences: Preferences) => void; onSave: () => Promise<void>; onClose: () => void; sourceHealth: SourceHealth[]; saving: boolean; saveError: string }) {
   const panelRef = useDialogFocus<HTMLDivElement>(true)
   const update = <K extends keyof Preferences>(key: K, value: Preferences[K]) => setDraft({ ...draft, [key]: value })
   const toggle = (key: 'sources' | 'indicators' | 'policyCategories', value: string) => update(key, toggleChoice(draft[key], value))
   const activeInterests = new Set(resolveInterests(draft.interests, draft.customInterests))
-  return <div className="preferences-panel" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="preferences-title">
-    <div className="panel-top"><div><p className="eyebrow">Local profile</p><h2 id="preferences-title">Tune your briefing</h2><p>Public sources are optional. Refresh stores usable results locally and keeps sample context when a source is unavailable.</p></div><button className="icon-button" onClick={onClose} aria-label="Close preferences and keep local edits">×</button></div>
+  return <div className="preferences-panel" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="preferences-title" aria-busy={saving}>
+    <div className="panel-top"><div><p className="eyebrow">Local profile</p><h2 id="preferences-title">Tune your briefing</h2><p>Public sources are optional. Refresh stores usable results locally and keeps sample context when a source is unavailable.</p></div><button className="icon-button" onClick={onClose} disabled={saving} aria-label="Close preferences and keep local edits">×</button></div>
+    {saving ? <p className="source-health-note" role="status" aria-live="polite">Saving your local profile. Editing and closing are temporarily unavailable.</p> : null}
+    {saveError ? <p className="source-health-note" role="alert">{saveError}</p> : null}
     <div className="preferences-scroll">
-      <fieldset><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={activeInterests.has(topic)} onClick={() => setDraft({ ...draft, ...toggleTopicInterest(draft, topic) })}>{topic}</Chip>)}</div><CommaListField label="Custom interests" name="custom-interests" placeholder="Space, retail, climate..." value={draft.customInterests} onChange={(values) => update('customInterests', values)} /></fieldset>
-      <fieldset><legend>Sources</legend><p className="source-health-note">Hacker News and arXiv have public adapters today. Blocked sources are excluded from refresh; lower-priority sources remain eligible and run after standard sources.</p><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><DraftSourceHealthList saved={saved} draft={draft} health={sourceHealth} /><CommaListField label="Blocked sources" name="blocked-sources" placeholder="Add sources to exclude" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /><CommaListField label="Lower-priority sources" name="low-priority-sources" placeholder="Add sources to refresh later" value={draft.lowPrioritySources} onChange={(values) => update('lowPrioritySources', values)} /></fieldset>
-      <fieldset><legend>Markets & policy</legend><CommaListField label="Companies and tickers" name="tickers" value={draft.tickers} onChange={(values) => update('tickers', values)} /><div className="minor-label">Market indicators</div><div className="chip-list">{indicators.map((indicator) => <Chip key={indicator} active={draft.indicators.includes(indicator)} onClick={() => toggle('indicators', indicator)}>{indicator}</Chip>)}</div><div className="minor-label">Government & policy categories</div><div className="chip-list">{policyCategories.map((category) => <Chip key={category} active={draft.policyCategories.includes(category)} onClick={() => toggle('policyCategories', category)}>{category}</Chip>)}</div></fieldset>
-      <fieldset><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}>{analysisStyles.map((style) => <option key={style}>{style}</option>)}</select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}>{briefingLengths.map((length) => <option key={length}>{length}</option>)}</select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value as Preferences['voiceName'])}>{voiceNames.map((voice) => <option key={voice}>{voice}</option>)}</select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}>{updateCadences.map((cadence) => <option key={cadence}>{cadence}</option>)}</select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min={MONTHLY_BUDGET_MIN} max={MONTHLY_BUDGET_MAX} step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
-      <fieldset><legend>Private integrations</legend><label className="permission"><input name="calendar-allowed" type="checkbox" checked={draft.calendarAllowed} onChange={(e) => update('calendarAllowed', e.target.checked)} /><Icon name="calendar" /><span><strong>Calendar access</strong><small>Prototype only - no calendar is connected.</small></span></label><label className="permission"><input name="email-allowed" type="checkbox" checked={draft.emailAllowed} onChange={(e) => update('emailAllowed', e.target.checked)} /><Icon name="mail" /><span><strong>Email access</strong><small>Prototype only - no email is connected.</small></span></label></fieldset>
+      <fieldset disabled={saving}><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={activeInterests.has(topic)} onClick={() => setDraft({ ...draft, ...toggleTopicInterest(draft, topic) })}>{topic}</Chip>)}</div><CommaListField label="Custom interests" name="custom-interests" placeholder="Space, retail, climate..." value={draft.customInterests} onChange={(values) => update('customInterests', values)} /></fieldset>
+      <fieldset disabled={saving}><legend>Sources</legend><p className="source-health-note">Hacker News and arXiv have public adapters today. Blocked sources are excluded from refresh; lower-priority sources remain eligible and run after standard sources.</p><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><DraftSourceHealthList saved={saved} draft={draft} health={sourceHealth} /><CommaListField label="Blocked sources" name="blocked-sources" placeholder="Add sources to exclude" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /><CommaListField label="Lower-priority sources" name="low-priority-sources" placeholder="Add sources to refresh later" value={draft.lowPrioritySources} onChange={(values) => update('lowPrioritySources', values)} /></fieldset>
+      <fieldset disabled={saving}><legend>Markets & policy</legend><CommaListField label="Companies and tickers" name="tickers" value={draft.tickers} onChange={(values) => update('tickers', values)} /><div className="minor-label">Market indicators</div><div className="chip-list">{indicators.map((indicator) => <Chip key={indicator} active={draft.indicators.includes(indicator)} onClick={() => toggle('indicators', indicator)}>{indicator}</Chip>)}</div><div className="minor-label">Government & policy categories</div><div className="chip-list">{policyCategories.map((category) => <Chip key={category} active={draft.policyCategories.includes(category)} onClick={() => toggle('policyCategories', category)}>{category}</Chip>)}</div></fieldset>
+      <fieldset disabled={saving}><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}>{analysisStyles.map((style) => <option key={style}>{style}</option>)}</select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}>{briefingLengths.map((length) => <option key={length}>{length}</option>)}</select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value as Preferences['voiceName'])}>{voiceNames.map((voice) => <option key={voice}>{voice}</option>)}</select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}>{updateCadences.map((cadence) => <option key={cadence}>{cadence}</option>)}</select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min={MONTHLY_BUDGET_MIN} max={MONTHLY_BUDGET_MAX} step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
+      <fieldset disabled={saving}><legend>Private integrations</legend><label className="permission"><input name="calendar-allowed" type="checkbox" checked={draft.calendarAllowed} onChange={(e) => update('calendarAllowed', e.target.checked)} /><Icon name="calendar" /><span><strong>Calendar access</strong><small>Prototype only - no calendar is connected.</small></span></label><label className="permission"><input name="email-allowed" type="checkbox" checked={draft.emailAllowed} onChange={(e) => update('emailAllowed', e.target.checked)} /><Icon name="mail" /><span><strong>Email access</strong><small>Prototype only - no email is connected.</small></span></label></fieldset>
     </div>
-    <div className="panel-actions"><button className="secondary-button" onClick={onClose}>Keep editing later</button><button className="primary-button" onClick={onSave}><Icon name="check" />Save local profile</button></div>
+    <div className="panel-actions"><button className="secondary-button" onClick={onClose} disabled={saving}>Keep editing later</button><button className="primary-button" onClick={onSave} disabled={saving}><Icon name="check" />{saving ? 'Saving local profile...' : 'Save local profile'}</button></div>
   </div>
 }
 
@@ -373,6 +375,7 @@ export default function App() {
   const [draft, setDraft] = useState(preferences)
   const [showPreferences, setShowPreferences] = useState(() => typeof window !== 'undefined' && !readItem(storage, ONBOARDED_KEY))
   const [profileStorageBlocked, setProfileStorageBlocked] = useState(false)
+  const [savingPreferences, setSavingPreferences] = useState(false)
   const [repositoryStorageBlocked, setRepositoryStorageBlocked] = useState(false)
   const [repositoryRecoveryNotice, setRepositoryRecoveryNotice] = useState('')
   const [repositoryPersistenceNotice, setRepositoryPersistenceNotice] = useState('')
@@ -388,13 +391,14 @@ export default function App() {
   const activeUtterance = useRef<SpeechSynthesisUtterance | null>(null)
   const repositoryRef = useRef<BriefRepository | null>(null)
   const repositoryInitialization = useRef<Promise<BriefRepository> | null>(null)
+  const preferencesSaveInFlight = useRef(false)
   const pendingSourceHealthReset = useRef<{ sourceIds: string[]; configurationFingerprint: string } | null>(null)
   const activeRefreshController = useRef<AbortController | null>(null)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); if (!showPreferences) searchRef.current?.focus() }
-      if (event.key === 'Escape') { setHistoryOpen(false); setShowPreferences(false) }
+      if (event.key === 'Escape') { setHistoryOpen(false); if (!preferencesSaveInFlight.current) setShowPreferences(false) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -480,29 +484,38 @@ export default function App() {
     }
   }
   const savePreferences = async () => {
-    const sourceConfigurationChanged = eligibleSourceConfigurationChanged(preferences, draft)
-    const nextPreferences = sourceConfigurationChanged ? { ...draft, sourceConfigurationId: createSourceConfigurationId() } : draft
-    const repository = repositoryRef.current
-    const result = await persistProfileChange(storage, repository, preferences, nextPreferences, () => {
-      if (sourceConfigurationChanged) activeRefreshController.current?.abort()
-    })
-    if (!result.saved) {
-      setProfileStorageBlocked(true)
-      setShowPreferences(false)
-      return
-    }
-    if (result.reset && repository) {
-      setSourceHealth(result.reset.health)
-      setRepositoryStorageBlocked(!result.reset.persisted && !repository.persistenceNotice)
-      setRepositoryPersistenceNotice(repository.persistenceNotice ?? '')
-    } else if (result.pendingReset) {
-      pendingSourceHealthReset.current = result.pendingReset
-    }
-    setRefreshContext((context) => refreshContextAfterSourceSave(context, preferences, nextPreferences))
-    setPreferences(nextPreferences)
-    setDraft(nextPreferences)
+    if (preferencesSaveInFlight.current) return
+    preferencesSaveInFlight.current = true
+    setSavingPreferences(true)
     setProfileStorageBlocked(false)
-    setShowPreferences(false)
+    try {
+      const sourceConfigurationChanged = eligibleSourceConfigurationChanged(preferences, draft)
+      const nextPreferences = sourceConfigurationChanged ? { ...draft, sourceConfigurationId: createSourceConfigurationId() } : draft
+      const repository = repositoryRef.current
+      const result = await persistProfileChange(storage, repository, preferences, nextPreferences, () => {
+        if (sourceConfigurationChanged) activeRefreshController.current?.abort()
+      })
+      if (!result.saved) {
+        setProfileStorageBlocked(true)
+        return
+      }
+      if (result.reset && repository) {
+        setSourceHealth(result.reset.health)
+        setRepositoryStorageBlocked(!result.reset.persisted && !repository.persistenceNotice)
+        setRepositoryPersistenceNotice(repository.persistenceNotice ?? '')
+      } else if (result.pendingReset) {
+        pendingSourceHealthReset.current = result.pendingReset
+      }
+      setRefreshContext((context) => refreshContextAfterSourceSave(context, preferences, nextPreferences))
+      setPreferences(nextPreferences)
+      setDraft(nextPreferences)
+      setShowPreferences(false)
+    } catch {
+      setProfileStorageBlocked(true)
+    } finally {
+      preferencesSaveInFlight.current = false
+      setSavingPreferences(false)
+    }
   }
   const openPreferences = () => setShowPreferences(true)
   const configurationFingerprint = sourcePreferencesFingerprint(preferences)
@@ -542,6 +555,6 @@ export default function App() {
       <footer><span>Northstar Brief stores articles and source status in a local SQLite database.</span><span>Public feeds are optional. Sample fallback stays available when a source is offline; calendar, email, and background jobs are not connected.</span></footer>
     </main>
     {historyOpen && <HistoryDrawer items={matchingHistory} query={query} onClose={() => setHistoryOpen(false)} onRead={speak} />}
-    {showPreferences && <div className="dialog-backdrop"><PreferencesPanel saved={preferences} draft={draft} setDraft={setDraft} onSave={savePreferences} onClose={() => setShowPreferences(false)} sourceHealth={visibleSourceHealth} /></div>}
+    {showPreferences && <div className="dialog-backdrop"><PreferencesPanel saved={preferences} draft={draft} setDraft={setDraft} onSave={savePreferences} onClose={() => { if (!preferencesSaveInFlight.current) setShowPreferences(false) }} sourceHealth={visibleSourceHealth} saving={savingPreferences} saveError={profileStorageBlocked ? 'Your changes were not saved. The previous local profile remains active; try saving again.' : ''} /></div>}
   </div>
 }

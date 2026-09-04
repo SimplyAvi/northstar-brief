@@ -250,6 +250,23 @@ describe('article history refresh', () => {
     expect(result.health[0]?.detail).toContain('fetched and stored')
     expect(result.health[0]?.detail).not.toContain('added')
   })
+
+  it('counts duplicate feed entries once before storing source health', async () => {
+    const repository = new RecordingRepository()
+    const fetcher = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => null,
+      text: async () => '<rss><channel><item><title>First duplicate</title><link>https://example.com/same</link></item><item><title>Updated duplicate</title><link>https://example.com/same</link></item></channel></rss>',
+    })
+
+    const result = await refreshConfiguredSources(repository, ['arXiv'], { fetcher })
+
+    expect(repository.articles).toEqual([expect.objectContaining({ title: 'Updated duplicate' })])
+    expect(result.health[0]).toEqual(expect.objectContaining({ articleCount: 1, retainedArticleCount: 1 }))
+    expect(result.health[0]?.detail).toContain('1 live article fetched and stored')
+    expect(result.health[0]?.detail).not.toContain('2 live articles')
+  })
 })
 
 describe('source eligibility', () => {
