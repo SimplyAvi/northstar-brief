@@ -1,7 +1,7 @@
 # Northstar Brief
 
 Northstar Brief is a local-first Jarvis-style morning intelligence desk in active development.
-The current front-end prototype demonstrates the planned dashboard experience with local sample data; the broader intelligence, storage, and integration system remains planned.
+The current desktop prototype combines a sample-backed dashboard with optional public-source ingestion and local SQLite-backed article history; the broader analysis and personal-integration system remains planned.
 
 The project avoids Home Assistant and avoids Claude lock-in.
 All required runtime building blocks should be open source, and paid APIs should be optional rather than required.
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-The development server prints the local URL to open. The prototype requires no secrets or external services. Run `npm run lint` for the configured TypeScript static check and `npm test` for the pure state and preference test suite.
+The development server prints the local URL to open. The prototype requires no secrets or external services. Run `npm run lint` for the configured TypeScript static check and `npm test` for the automated test suite.
 
 RSS refreshes use an allowlisted same-origin bridge in the local Vite server so feeds are never requested cross-origin by the browser. The bridge is available in both `npm run dev` and `npm run preview`; it requires no account, key, or paid proxy. Static hosting without that local endpoint retains the honest sample fallback.
 
@@ -195,9 +195,9 @@ The initial implementation should prefer these open-source building blocks:
 - Tailwind CSS.
 - DaisyUI or shadcn/ui.
 - Framer Motion or Motion One for animations.
-- SQLite for local storage.
-- Prisma, Drizzle, or Kysely for database access.
-- Feedparser or rss-parser for RSS ingestion.
+- `sql.js` for browser-local SQLite, with durable snapshots in IndexedDB when available.
+- The typed repository module for database access; evaluate an ORM if a later runtime needs one.
+- Browser `DOMParser` behind the allowlisted local bridge for RSS ingestion.
 - Playwright only for sources that explicitly permit browser automation.
 - Whisper.cpp for optional local speech-to-text.
 - Piper, Kokoro, or browser SpeechSynthesis for text-to-speech.
