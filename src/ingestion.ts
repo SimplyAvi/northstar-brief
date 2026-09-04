@@ -70,9 +70,11 @@ function tag(block: string, name: string): string | undefined {
 
 export function parseRss(xml: string, source: StoredSource): StoredArticle[] {
   const items = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? []
-  return items.flatMap((item, index) => {
+  return items.flatMap((item) => {
     const title = decodeText(tag(item, 'title') ?? '')
-    const url = safeWebUrl(decodeText(tag(item, 'link') ?? tag(item, 'guid') ?? ''))
+    const link = safeWebUrl(decodeText(tag(item, 'link') ?? ''))
+    const guid = safeWebUrl(decodeText(tag(item, 'guid') ?? ''))
+    const url = link ?? guid
     if (!title || !url) return []
     const summary = decodeText(tag(item, 'description') ?? tag(item, 'content:encoded') ?? '')
     const date = new Date(decodeText(tag(item, 'pubDate') ?? tag(item, 'dc:date') ?? ''))
@@ -152,8 +154,12 @@ export async function refreshConfiguredSources(
       if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
       const detail = error instanceof Error ? error.message : 'The source could not be reached'
       const previous = previousHealth.get(source.id)
-      const lastLiveAt = previous?.lastLiveAt ?? (previous?.state === 'live' ? previous.checkedAt : null)
-      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'fallback' as const, detail: `Live refresh unavailable: ${detail}. Local demo samples remain available and saved live history was kept.`, articleCount: 0, checkedAt, lastLiveAt, configurationFingerprint }
+      const previousForConfiguration = previous?.configurationFingerprint === configurationFingerprint ? previous : undefined
+      const lastLiveAt = previousForConfiguration?.lastLiveAt ?? (previousForConfiguration?.state === 'live' ? previousForConfiguration.checkedAt : null)
+      const historyDetail = lastLiveAt
+        ? 'Local demo samples remain available and saved live history was kept.'
+        : 'Local demo samples remain available; this source has no prior live history yet.'
+      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'fallback' as const, detail: `Live refresh unavailable: ${detail}. ${historyDetail}`, articleCount: 0, checkedAt, lastLiveAt, configurationFingerprint }
       staged.push({ source, articles: [], health: sourceHealth })
     }
   }

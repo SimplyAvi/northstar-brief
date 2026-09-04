@@ -25,6 +25,15 @@ describe('source parsers', () => {
     expect(articles).toEqual([expect.objectContaining({ title: 'Useful & safe', url: 'https://example.com/story', origin: 'live' })])
   })
 
+  it('uses a separately validated guid when the RSS link is empty', () => {
+    const articles = parseRss(`<rss><channel>
+      <item><title>Guid story</title><link> </link><guid>https://example.com/from-guid</guid></item>
+      <item><title>Unsafe guid</title><link> </link><guid>javascript:alert(1)</guid></item>
+    </channel></rss>`, rssSource)
+
+    expect(articles).toEqual([expect.objectContaining({ title: 'Guid story', url: 'https://example.com/from-guid' })])
+  })
+
   it('uses the real Hacker News discussion URL only when an item has no outbound source', async () => {
     const requests: string[] = []
     const fetcher = async (url: string) => {
@@ -91,11 +100,11 @@ describe('ingestion failure handling', () => {
   it('uses canonical local samples and keeps saved live history when a source falls back', async () => {
     const repository = new RecordingRepository()
     const priorLive: StoredArticle = { id: 'hacker-news:99', sourceId: 'hacker-news', sourceName: 'Hacker News', title: 'Saved live story', summary: 'Still searchable', url: 'https://news.ycombinator.com/item?id=99', publishedAt: '2026-09-02T09:00:00.000Z', category: 'Technology', origin: 'live' }
+    const configurationFingerprint = sourceConfigurationFingerprint(['Hacker News'], [], [], 'saved-configuration')
     repository.saveArticles([...sampleArticles, priorLive])
-    repository.saveSourceHealth({ sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: 'Previously refreshed.', articleCount: 1, checkedAt: '2026-09-02T09:01:00.000Z', lastLiveAt: '2026-09-02T09:01:00.000Z', configurationFingerprint: sourceConfigurationFingerprint(['Hacker News']) })
+    repository.saveSourceHealth({ sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: 'Previously refreshed.', articleCount: 1, checkedAt: '2026-09-02T09:01:00.000Z', lastLiveAt: '2026-09-02T09:01:00.000Z', configurationFingerprint })
     const originalIds = repository.articles.map((article) => article.id)
 
-    const configurationFingerprint = sourceConfigurationFingerprint(['Hacker News'], [], [], 'saved-configuration')
     const result = await refreshConfiguredSources(repository, ['Hacker News'], { configurationFingerprint, fetcher: async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }) })
 
     expect(result.health).toEqual([expect.objectContaining({ sourceName: 'Hacker News', state: 'fallback', articleCount: 0, lastLiveAt: '2026-09-02T09:01:00.000Z', detail: expect.stringContaining('saved live history was kept') })])
@@ -103,6 +112,39 @@ describe('ingestion failure handling', () => {
     expect(repository.articles.map((article) => article.id)).toEqual(originalIds)
     expect(repository.articles.filter((article) => article.origin === 'sample')).toEqual(sampleArticles)
     expect(repository.articles).toContainEqual(priorLive)
+  })
+
+  it('uses sample-only wording when a first refresh fails', async () => {
+    const repository = new RecordingRepository()
+
+    const result = await refreshConfiguredSources(repository, ['Hacker News'], { fetcher: async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }) })
+
+    expect(result.health).toEqual([expect.objectContaining({
+      sourceName: 'Hacker News',
+      state: 'fallback',
+      lastLiveAt: null,
+      detail: expect.stringContaining('no prior live history yet'),
+    })])
+    expect(result.health[0]?.detail).not.toContain('saved live history')
+  })
+
+  it('does not claim live history from a different source configuration', async () => {
+    const repository = new RecordingRepository()
+    repository.saveSourceHealth({
+      sourceId: 'hacker-news',
+      sourceName: 'Hacker News',
+      state: 'live',
+      detail: 'Previously refreshed.',
+      articleCount: 1,
+      checkedAt: '2026-09-02T09:01:00.000Z',
+      lastLiveAt: '2026-09-02T09:01:00.000Z',
+      configurationFingerprint: sourceConfigurationFingerprint(['Hacker News'], [], [], 'earlier-configuration'),
+    })
+    const currentFingerprint = sourceConfigurationFingerprint(['Hacker News'], [], [], 'current-configuration')
+
+    const result = await refreshConfiguredSources(repository, ['Hacker News'], { configurationFingerprint: currentFingerprint, fetcher: async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }) })
+
+    expect(result.health[0]).toEqual(expect.objectContaining({ lastLiveAt: null, detail: expect.stringContaining('no prior live history yet') }))
   })
 
   it('times out a stalled source and aborts its in-flight request', async () => {

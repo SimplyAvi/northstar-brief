@@ -303,11 +303,19 @@ export function repositoryStatusMessage(state: RepositoryState, storageBlocked: 
 
 export function refreshResultMessage(health: SourceHealth[]): string {
   const liveNames = health.filter((entry) => entry.state === 'live').map((entry) => entry.sourceName)
-  const fallbackNames = health.filter((entry) => entry.state === 'fallback').map((entry) => entry.sourceName)
+  const fallback = health.filter((entry) => entry.state === 'fallback')
+  const fallbackNames = fallback.map((entry) => entry.sourceName)
+  const historyNames = fallback.filter((entry) => entry.lastLiveAt).map((entry) => entry.sourceName)
+  const sampleOnlyNames = fallback.filter((entry) => !entry.lastLiveAt).map((entry) => entry.sourceName)
   if (!health.length) return 'No selected source is eligible for public refresh. Your local demo samples and saved history are unchanged.'
-  if (fallbackNames.length && !liveNames.length) return `${fallbackNames.join(', ')} used local sample fallback. Saved live history remains available.`
-  if (fallbackNames.length) return `Live: ${liveNames.join(', ')}. Sample fallback: ${fallbackNames.join(', ')}. Saved history remains available.`
-  return `Live refresh complete: ${liveNames.join(', ')}. Articles were refreshed in local history.`
+  const parts = liveNames.length
+    ? [`Live: ${liveNames.join(', ')}.`]
+    : []
+  if (fallbackNames.length) parts.push(`Sample fallback: ${fallbackNames.join(', ')}.`)
+  if (historyNames.length) parts.push(`Saved live history remains available for ${historyNames.join(', ')}.`)
+  if (sampleOnlyNames.length) parts.push(`No prior live history is available for ${sampleOnlyNames.join(', ')}; local demo samples remain available.`)
+  if (!fallbackNames.length) parts.push('Articles were refreshed in local history.')
+  return parts.join(' ')
 }
 
 export default function App() {

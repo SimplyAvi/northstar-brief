@@ -155,4 +155,20 @@ describe('selected source status', () => {
     expect(refreshResultMessage([health[0]])).toContain('Articles were refreshed in local history')
     expect(refreshResultMessage([health[0]])).not.toContain('New articles')
   })
+
+  it('uses sample-only aggregate copy when no prior live history exists', () => {
+    const message = refreshResultMessage([health[1]])
+
+    expect(message).toContain('Sample fallback: arXiv')
+    expect(message).toContain('No prior live history is available for arXiv')
+    expect(message).not.toContain('Saved live history remains available')
+  })
+
+  it('mentions saved live history only for fallback sources that have it', () => {
+    const fallbackWithHistory: SourceHealth = { ...health[0], state: 'fallback', articleCount: 0 }
+    const message = refreshResultMessage([fallbackWithHistory, health[1]])
+
+    expect(message).toContain('Saved live history remains available for Hacker News')
+    expect(message).toContain('No prior live history is available for arXiv')
+  })
 })
