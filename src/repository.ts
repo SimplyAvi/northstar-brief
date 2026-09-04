@@ -110,13 +110,21 @@ function databaseSnapshot(value: unknown): DatabaseSnapshotRecord | undefined {
 }
 
 function snapshotFingerprint(value: unknown): string {
-  const bytes = snapshotBytes(value) ?? new TextEncoder().encode(String(value))
+  const snapshot = databaseSnapshot(value)
+  const bytes = snapshot?.data ?? new TextEncoder().encode(String(value))
   let hash = 2166136261
   for (const byte of bytes) {
     hash ^= byte
     hash = Math.imul(hash, 16777619)
   }
-  return `${bytes.byteLength}-${(hash >>> 0).toString(16)}`
+  return `${snapshot?.generation ?? 'unknown'}:${bytes.byteLength}-${(hash >>> 0).toString(16)}`
+}
+
+function snapshotsMatch(left: unknown, right: unknown): boolean {
+  const leftSnapshot = databaseSnapshot(left)
+  const rightSnapshot = databaseSnapshot(right)
+  if (!leftSnapshot || !rightSnapshot || leftSnapshot.generation !== rightSnapshot.generation || leftSnapshot.data.byteLength !== rightSnapshot.data.byteLength) return false
+  return leftSnapshot.data.every((byte, index) => byte === rightSnapshot.data[index])
 }
 
 function rows<T>(database: Database, sql: string, params: (string | number)[] = []): T[] {
@@ -192,7 +200,12 @@ export class IndexedDbSnapshotStore implements DatabaseSnapshotStore {
       const transaction = database.transaction(SNAPSHOT_STORE_NAME, 'readwrite')
       const store = transaction.objectStore(SNAPSHOT_STORE_NAME)
       store.put({ quarantinedAt, source, snapshot }, key)
-      if (source === 'indexeddb') store.delete(ACTIVE_SNAPSHOT_KEY)
+      if (source === 'indexeddb') {
+        const activeRequest = store.get(ACTIVE_SNAPSHOT_KEY)
+        activeRequest.onsuccess = () => {
+          if (snapshotsMatch(activeRequest.result, snapshot)) store.delete(ACTIVE_SNAPSHOT_KEY)
+        }
+      }
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB snapshot could not be quarantined'))
       transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB quarantine was aborted'))
@@ -204,13 +217,18 @@ export class IndexedDbSnapshotStore implements DatabaseSnapshotStore {
 export class SqliteBriefRepository implements BriefRepository {
   private persistenceQueue: Promise<void> = Promise.resolve()
   private persistenceMessage: string | null = null
+  private mutationVersion = 0
+  private persistedMutationVersion = 0
 
   constructor(
     private readonly database: Database,
     private readonly snapshotStore?: DatabaseSnapshotStore,
     readonly recoveryNotice: string | null = null,
     private snapshotGeneration: number | null = null,
+    needsInitialPersistence = false,
   ) {
+    const existingSchemaObjects = new Set(rows<{ name: string }>(this.database, "SELECT name FROM sqlite_master WHERE type IN ('table', 'index')").map((entry) => entry.name))
+    let initializationChanged = ['sources', 'articles', 'source_health', 'articles_published_at'].some((name) => !existingSchemaObjects.has(name))
     this.database.run(`
       CREATE TABLE IF NOT EXISTS sources (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, endpoint TEXT
@@ -231,19 +249,41 @@ export class SqliteBriefRepository implements BriefRepository {
     const articleColumns = rows<{ name: string }>(this.database, 'PRAGMA table_info(articles)')
     if (!articleColumns.some((column) => column.name === 'configuration_fingerprint')) {
       this.database.run('ALTER TABLE articles ADD COLUMN configuration_fingerprint TEXT')
+      initializationChanged = true
     }
     const healthColumns = rows<{ name: string }>(this.database, 'PRAGMA table_info(source_health)')
     if (!healthColumns.some((column) => column.name === 'last_live_at')) {
       this.database.run('ALTER TABLE source_health ADD COLUMN last_live_at TEXT')
+      initializationChanged = true
     }
     if (!healthColumns.some((column) => column.name === 'configuration_fingerprint')) {
       this.database.run('ALTER TABLE source_health ADD COLUMN configuration_fingerprint TEXT')
+      initializationChanged = true
     }
     if (!healthColumns.some((column) => column.name === 'retained_article_count')) {
       this.database.run('ALTER TABLE source_health ADD COLUMN retained_article_count INTEGER NOT NULL DEFAULT 0')
+      initializationChanged = true
     }
-    this.database.run("UPDATE source_health SET last_live_at = checked_at WHERE state = 'live' AND last_live_at IS NULL")
-    this.enforceArticleRetention()
+    const missingLiveTimestamps = Number(rows<{ count: number }>(this.database, "SELECT count(*) AS count FROM source_health WHERE state = 'live' AND last_live_at IS NULL")[0]?.count ?? 0)
+    if (missingLiveTimestamps) {
+      this.database.run("UPDATE source_health SET last_live_at = checked_at WHERE state = 'live' AND last_live_at IS NULL")
+      initializationChanged = true
+    }
+    const liveArticleCount = Number(rows<{ count: number }>(this.database, "SELECT count(*) AS count FROM articles WHERE origin = 'live'")[0]?.count ?? 0)
+    const inaccurateRetainedCounts = Number(rows<{ count: number }>(this.database, `
+      SELECT count(*) AS count FROM source_health
+      WHERE retained_article_count != (
+        SELECT count(*) FROM articles
+        WHERE articles.source_id = source_health.source_id
+          AND articles.origin = 'live'
+          AND articles.configuration_fingerprint = source_health.configuration_fingerprint
+      )
+    `)[0]?.count ?? 0)
+    if (liveArticleCount > MAX_STORED_LIVE_ARTICLES || inaccurateRetainedCounts) {
+      this.enforceArticleRetention()
+      initializationChanged = true
+    }
+    if (initializationChanged || needsInitialPersistence) this.mutationVersion = 1
   }
 
   get persistenceNotice() {
@@ -255,9 +295,11 @@ export class SqliteBriefRepository implements BriefRepository {
       'INSERT INTO sources (id, name, kind, endpoint) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, kind = excluded.kind, endpoint = excluded.endpoint',
       [source.id, source.name, source.kind, source.endpoint],
     )
+    this.mutationVersion += 1
   }
 
   saveArticles(articles: StoredArticle[]) {
+    if (!articles.length) return
     this.database.run('BEGIN')
     try {
       for (const article of articles) {
@@ -274,6 +316,7 @@ export class SqliteBriefRepository implements BriefRepository {
       }
       this.enforceArticleRetention()
       this.database.run('COMMIT')
+      this.mutationVersion += 1
     } catch (error) {
       this.database.run('ROLLBACK')
       throw error
@@ -344,6 +387,7 @@ export class SqliteBriefRepository implements BriefRepository {
          configuration_fingerprint = excluded.configuration_fingerprint`,
       [health.sourceId, health.sourceName, health.state, health.detail, health.articleCount, health.checkedAt, health.lastLiveAt, retainedArticleCount, health.configurationFingerprint],
     )
+    this.mutationVersion += 1
   }
 
   listSourceHealth(): SourceHealth[] {
@@ -369,13 +413,20 @@ export class SqliteBriefRepository implements BriefRepository {
   persist(): Promise<boolean> {
     const snapshotStore = this.snapshotStore
     if (!snapshotStore) return Promise.resolve(false)
+    if (this.mutationVersion === this.persistedMutationVersion) return Promise.resolve(true)
     const snapshot = this.database.export()
+    const snapshotMutationVersion = this.mutationVersion
     let persisted = false
     const write = this.persistenceQueue.then(async () => {
+      if (snapshotMutationVersion <= this.persistedMutationVersion) {
+        persisted = true
+        return
+      }
       try {
         const result = await snapshotStore.save(snapshot, this.snapshotGeneration)
         if (result.status === 'saved') {
           this.snapshotGeneration = result.generation
+          this.persistedMutationVersion = Math.max(this.persistedMutationVersion, snapshotMutationVersion)
           this.persistenceMessage = null
           persisted = true
         } else {
@@ -459,7 +510,7 @@ export async function restoreSqliteBriefRepository(
     return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, new TextEncoder().encode(encoded), 'legacy-localstorage', legacyStorage)
   }
   try {
-    const repository = new SqliteBriefRepository(createDatabase(data), availableSnapshotStore, storageNotice)
+    const repository = new SqliteBriefRepository(createDatabase(data), availableSnapshotStore, storageNotice, null, true)
     if (availableSnapshotStore && await repository.persist()) removeLegacySnapshot(legacyStorage)
     return repository
   } catch {

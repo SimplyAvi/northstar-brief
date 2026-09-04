@@ -290,11 +290,13 @@ describe('source eligibility', () => {
 describe('SQLite repository', () => {
   class MemorySnapshotStore implements DatabaseSnapshotStore {
     readonly quarantined: Array<{ snapshot: unknown; source: 'indexeddb' | 'legacy-localstorage' }> = []
+    saveCalls = 0
 
-    constructor(public snapshot: unknown | null = null) {}
+    constructor(public snapshot: unknown | null = null, private readonly beforeQuarantine?: () => void) {}
 
     async load() { return this.snapshot }
     async save(snapshot: Uint8Array, expectedGeneration: number | null): Promise<DatabaseSnapshotSaveResult> {
+      this.saveCalls += 1
       const currentGeneration = this.snapshot instanceof Uint8Array
         ? 0
         : this.snapshot && typeof this.snapshot === 'object' && Number.isSafeInteger((this.snapshot as DatabaseSnapshotRecord).generation)
@@ -307,7 +309,8 @@ describe('SQLite repository', () => {
     }
     async quarantine(snapshot: unknown, source: 'indexeddb' | 'legacy-localstorage') {
       this.quarantined.push({ snapshot, source })
-      if (source === 'indexeddb') this.snapshot = null
+      this.beforeQuarantine?.()
+      if (source === 'indexeddb' && this.snapshot === snapshot) this.snapshot = null
       return `quarantine-${this.quarantined.length}`
     }
   }
@@ -422,6 +425,26 @@ describe('SQLite repository', () => {
     expect(reopened.recoveryNotice).toBeNull()
   })
 
+  it('does not let delayed quarantine delete or replace a newer snapshot', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const newerDatabase = new SQL.Database()
+    const newerRepository = new SqliteBriefRepository(newerDatabase)
+    newerRepository.saveArticles([sampleArticles[0]])
+    const newerSnapshot: DatabaseSnapshotRecord = { generation: 7, data: newerDatabase.export() }
+    const corrupt = new TextEncoder().encode('not a sqlite database')
+    let store: MemorySnapshotStore
+    store = new MemorySnapshotStore(corrupt, () => { store.snapshot = newerSnapshot })
+
+    const recovered = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+
+    expect(store.snapshot).toBe(newerSnapshot)
+    expect(await recovered.persist()).toBe(false)
+    expect(store.snapshot).toBe(newerSnapshot)
+    const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    expect(reopened.listArticles()).toEqual([sampleArticles[0]])
+  })
+
   it('leaves corrupt durable bytes untouched when quarantine fails', async () => {
     const initSqlJs = (await import('sql.js')).default
     const SQL = await initSqlJs()
@@ -505,5 +528,22 @@ describe('SQLite repository', () => {
     const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
     expect(reopened.listArticles().map((article) => article.id)).toContain('first-tab')
     expect(reopened.listArticles().map((article) => article.id)).not.toContain('second-tab')
+  })
+
+  it('does not advance snapshot generations for no-op persistence', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const store = new MemorySnapshotStore()
+    const seed = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    seed.saveArticles([sampleArticles[0]])
+    expect(await seed.persist()).toBe(true)
+    const firstTab = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    const secondTab = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    const saveCalls = store.saveCalls
+
+    expect(await secondTab.persist()).toBe(true)
+    expect(store.saveCalls).toBe(saveCalls)
+    firstTab.saveArticles([{ ...sampleArticles[0], id: 'first-tab-update', title: 'First tab update' }])
+    expect(await firstTab.persist()).toBe(true)
   })
 })

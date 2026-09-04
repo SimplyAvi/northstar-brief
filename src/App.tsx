@@ -316,7 +316,10 @@ export function repositoryStatusMessage(state: RepositoryState, storageBlocked: 
 }
 
 export function refreshResultMessage(health: SourceHealth[]): string {
-  const liveNames = health.filter((entry) => entry.state === 'live').map((entry) => entry.sourceName)
+  const live = health.filter((entry) => entry.state === 'live')
+  const liveNames = live.map((entry) => entry.sourceName)
+  const retainedLiveNames = live.filter((entry) => entry.retainedArticleCount > 0).map((entry) => entry.sourceName)
+  const unretainedLiveNames = live.filter((entry) => entry.retainedArticleCount === 0).map((entry) => entry.sourceName)
   const fallback = health.filter((entry) => entry.state === 'fallback')
   const fallbackNames = fallback.map((entry) => entry.sourceName)
   const historyNames = fallback.filter((entry) => entry.retainedArticleCount > 0).map((entry) => entry.sourceName)
@@ -328,7 +331,12 @@ export function refreshResultMessage(health: SourceHealth[]): string {
   if (fallbackNames.length) parts.push(`Sample fallback: ${fallbackNames.join(', ')}.`)
   if (historyNames.length) parts.push(`Saved live history remains available for ${historyNames.join(', ')}.`)
   if (sampleOnlyNames.length) parts.push(`No saved live history is currently retained for ${sampleOnlyNames.join(', ')}; local demo samples remain available.`)
-  if (!fallbackNames.length) parts.push('Articles were refreshed in local history.')
+  if (retainedLiveNames.length) {
+    parts.push(retainedLiveNames.length === liveNames.length
+      ? 'Articles were refreshed in local history.'
+      : `Articles were refreshed in local history for ${retainedLiveNames.join(', ')}.`)
+  }
+  if (unretainedLiveNames.length) parts.push(`Reached ${unretainedLiveNames.join(', ')} successfully, but nothing new was retained under current retention settings; local history is unchanged.`)
   return parts.join(' ')
 }
 

@@ -159,6 +159,17 @@ describe('selected source status', () => {
     expect(refreshResultMessage([health[0]])).not.toContain('New articles')
   })
 
+  it('reports successful sources honestly when retention stores no fetched items', () => {
+    const zeroRetained: SourceHealth = { ...health[0], retainedArticleCount: 0 }
+    const message = refreshResultMessage([zeroRetained])
+
+    expect(message).toContain('Reached Hacker News successfully')
+    expect(message).toContain('nothing new was retained under current retention settings')
+    expect(message).toContain('local history is unchanged')
+    expect(message).not.toContain('Articles were refreshed in local history')
+    expect(message).not.toContain('Sample fallback')
+  })
+
   it('uses sample-only aggregate copy when no prior live history exists', () => {
     const message = refreshResultMessage([health[1]])
 
