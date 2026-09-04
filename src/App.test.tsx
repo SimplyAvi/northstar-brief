@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { refreshResultMessage, reselectedPublicSourceIds, resetReselectedSourceHealth, SourceHealthList, SourceSummary, visibleRefreshFeedback } from './App'
+import { DraftSourceHealthList, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, reselectedPublicSourceIds, resetReselectedSourceHealth, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
 import type { SourceHealth } from './repository'
 
 const health: SourceHealth[] = [
@@ -38,6 +38,18 @@ describe('selected source status', () => {
     expect(reselected).toEqual(['arxiv-ai'])
   })
 
+  it('previews unsaved reselections as historical without rewriting saved health', () => {
+    const saved = { sources: [], blockedSources: [], lowPrioritySources: [] }
+    const draft = { sources: ['arXiv'], blockedSources: [], lowPrioritySources: [] }
+    const output = renderToStaticMarkup(<DraftSourceHealthList saved={saved} draft={draft} health={health} />)
+
+    expect(output).toContain('arXiv')
+    expect(output).toContain('Refresh pending')
+    expect(output).toContain('Historical last-known status: Sample fallback, checked Sep 3, 2026')
+    expect(health[1]?.state).toBe('fallback')
+    expect(health[1]?.detail).toBe('Local demo samples remain available.')
+  })
+
   it('separates configured status from preferences without an adapter', () => {
     const output = renderToStaticMarkup(<SourceHealthList selectedSources={['Reuters', 'Hacker News']} health={health} />)
     expect(output).toContain('Hacker News')
@@ -58,11 +70,22 @@ describe('selected source status', () => {
     expect(output.indexOf('arXiv')).toBeLessThan(output.indexOf('Hacker News'))
   })
 
-  it('hides refresh feedback when its source selection is no longer current', () => {
-    const feedback = { sourceIds: ['hacker-news'], text: 'Hacker News used local sample fallback.' }
-    expect(visibleRefreshFeedback(feedback, ['hacker-news'])).toBe(feedback.text)
-    expect(visibleRefreshFeedback(feedback, ['arxiv-ai'])).toBe('')
-    expect(visibleRefreshFeedback(feedback, [])).toBe('')
+  it('does not resurrect refresh feedback after deselection and reselection', () => {
+    const selected = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [] }
+    const deselected = { sources: [], blockedSources: [], lowPrioritySources: [] }
+    let context: RefreshContext = { generation: 0, feedback: null }
+
+    context = refreshContextWithFeedback(context, 0, 'Hacker News used local sample fallback.')
+    expect(visibleRefreshFeedback(context.feedback, context.generation)).toBe('Hacker News used local sample fallback.')
+    context = refreshContextAfterSourceSave(context, selected, deselected)
+    context = refreshContextAfterSourceSave(context, deselected, selected)
+    context = refreshContextWithFeedback(context, 0, 'Late feedback from the old configuration')
+
+    expect(context.generation).toBe(2)
+    expect(context.feedback).toBeNull()
+    expect(visibleRefreshFeedback(context.feedback, context.generation)).toBe('')
+    context = refreshContextWithFeedback(context, context.generation, 'Fresh feedback for the saved configuration')
+    expect(visibleRefreshFeedback(context.feedback, context.generation)).toBe('Fresh feedback for the saved configuration')
   })
 
   it('describes repeated live refreshes without claiming new insertions', () => {

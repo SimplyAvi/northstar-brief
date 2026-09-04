@@ -36,7 +36,12 @@ export async function handleRssBridgeRequest(
   fetcher: RssBridgeFetcher = defaultFetcher,
   timeoutMs = RSS_BRIDGE_TIMEOUT_MS,
 ): Promise<RssBridgeResponse | null> {
-  const pathname = new URL(requestUrl, 'http://localhost').pathname
+  let pathname: string
+  try {
+    pathname = new URL(requestUrl, 'http://localhost').pathname
+  } catch {
+    return { status: 400, headers: responseHeaders, body: 'Invalid RSS bridge request' }
+  }
   if (!pathname.startsWith(RSS_BRIDGE_PREFIX)) return null
   if (method !== 'GET') return { status: 405, headers: { ...responseHeaders, Allow: 'GET' }, body: 'Method not allowed' }
   const upstreamUrl = rssFeeds.get(pathname)
@@ -74,6 +79,13 @@ export function createRssBridgeMiddleware() {
       }
       response.writeHead(result.status, result.headers)
       response.end(result.body)
+    }).catch(() => {
+      if (response.headersSent) {
+        response.end()
+        return
+      }
+      response.writeHead(400, responseHeaders)
+      response.end('Invalid RSS bridge request')
     })
   }
 }

@@ -1,5 +1,6 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { describe, expect, it } from 'vitest'
-import { handleRssBridgeRequest } from './rss-bridge'
+import { createRssBridgeMiddleware, handleRssBridgeRequest } from './rss-bridge'
 
 describe('local RSS bridge', () => {
   it('fetches an allowlisted RSS source server-side', async () => {
@@ -23,8 +24,35 @@ describe('local RSS bridge', () => {
 
     expect(await handleRssBridgeRequest('GET', '/api/rss/https://example.com/private', fetcher)).toEqual(expect.objectContaining({ status: 404 }))
     expect(await handleRssBridgeRequest('POST', '/api/rss/arxiv-ai', fetcher)).toEqual(expect.objectContaining({ status: 405 }))
+    expect(await handleRssBridgeRequest('GET', 'http://[', fetcher)).toEqual(expect.objectContaining({ status: 400, body: 'Invalid RSS bridge request' }))
     expect(await handleRssBridgeRequest('GET', '/unrelated', fetcher)).toBeNull()
     expect(requests).toBe(0)
+  })
+
+  it('completes malformed requests with a bounded client error', async () => {
+    let status = 0
+    let body = ''
+
+    await new Promise<void>((resolve, reject) => {
+      const request = { method: 'GET', url: 'http://[' } as unknown as IncomingMessage
+      const mockResponse: { headersSent: boolean; writeHead: (statusCode: number) => unknown; end: (chunk?: unknown) => unknown } = {
+        headersSent: false,
+        writeHead(statusCode) {
+          status = statusCode
+          mockResponse.headersSent = true
+          return mockResponse
+        },
+        end(chunk) {
+          body = String(chunk ?? '')
+          resolve()
+          return mockResponse
+        },
+      }
+      createRssBridgeMiddleware()(request, mockResponse as unknown as ServerResponse, () => reject(new Error('Request unexpectedly reached the next middleware')))
+    })
+
+    expect(status).toBe(400)
+    expect(body).toBe('Invalid RSS bridge request')
   })
 
   it('bounds a stalled upstream request', async () => {

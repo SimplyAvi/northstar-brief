@@ -109,11 +109,21 @@ function configuredSources(selectedNames: string[], blockedNames: string[] = [],
   return selectPublicSources(selectedNames, blockedNames, lowPriorityNames)
 }
 
-type SourcePreferences = Pick<Preferences, 'sources' | 'blockedSources' | 'lowPrioritySources'>
+export type SourcePreferences = Pick<Preferences, 'sources' | 'blockedSources' | 'lowPrioritySources'>
+
+function configuredSourceIds(preferences: SourcePreferences): string[] {
+  return configuredSources(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources).map((source) => source.id)
+}
+
+export function eligibleSourceConfigurationChanged(previous: SourcePreferences, next: SourcePreferences): boolean {
+  const previousIds = configuredSourceIds(previous)
+  const nextIds = configuredSourceIds(next)
+  return previousIds.length !== nextIds.length || previousIds.some((sourceId, index) => sourceId !== nextIds[index])
+}
 
 export function reselectedPublicSourceIds(previous: SourcePreferences, next: SourcePreferences): string[] {
-  const previousIds = new Set(configuredSources(previous.sources, previous.blockedSources, previous.lowPrioritySources).map((source) => source.id))
-  return configuredSources(next.sources, next.blockedSources, next.lowPrioritySources).map((source) => source.id).filter((sourceId) => !previousIds.has(sourceId))
+  const previousIds = new Set(configuredSourceIds(previous))
+  return configuredSourceIds(next).filter((sourceId) => !previousIds.has(sourceId))
 }
 
 function sourceStateLabel(state: SourceHealth['state']): string {
@@ -178,7 +188,12 @@ export function SourceHealthList({ selectedSources, blockedSources = [], lowPrio
   </>
 }
 
-function PreferencesPanel({ draft, setDraft, onSave, onClose, sourceHealth }: { draft: Preferences; setDraft: (preferences: Preferences) => void; onSave: () => void; onClose: () => void; sourceHealth: SourceHealth[] }) {
+export function DraftSourceHealthList({ saved, draft, health }: { saved: SourcePreferences; draft: SourcePreferences; health: SourceHealth[] }) {
+  const previewHealth = resetReselectedSourceHealth(health, reselectedPublicSourceIds(saved, draft))
+  return <SourceHealthList selectedSources={draft.sources} blockedSources={draft.blockedSources} lowPrioritySources={draft.lowPrioritySources} health={previewHealth} />
+}
+
+function PreferencesPanel({ saved, draft, setDraft, onSave, onClose, sourceHealth }: { saved: Preferences; draft: Preferences; setDraft: (preferences: Preferences) => void; onSave: () => void; onClose: () => void; sourceHealth: SourceHealth[] }) {
   const panelRef = useDialogFocus<HTMLDivElement>(true)
   const update = <K extends keyof Preferences>(key: K, value: Preferences[K]) => setDraft({ ...draft, [key]: value })
   const toggle = (key: 'sources' | 'indicators' | 'policyCategories', value: string) => update(key, toggleChoice(draft[key], value))
@@ -187,7 +202,7 @@ function PreferencesPanel({ draft, setDraft, onSave, onClose, sourceHealth }: { 
     <div className="panel-top"><div><p className="eyebrow">Local profile</p><h2 id="preferences-title">Tune your briefing</h2><p>Public sources are optional. Refresh stores usable results locally and keeps sample context when a source is unavailable.</p></div><button className="icon-button" onClick={onClose} aria-label="Close preferences and keep local edits">×</button></div>
     <div className="preferences-scroll">
       <fieldset><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={activeInterests.has(topic)} onClick={() => setDraft({ ...draft, ...toggleTopicInterest(draft, topic) })}>{topic}</Chip>)}</div><CommaListField label="Custom interests" name="custom-interests" placeholder="Space, retail, climate..." value={draft.customInterests} onChange={(values) => update('customInterests', values)} /></fieldset>
-      <fieldset><legend>Sources</legend><p className="source-health-note">Hacker News and arXiv have public adapters today. Blocked sources are excluded from refresh; lower-priority sources remain eligible and run after standard sources.</p><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><SourceHealthList selectedSources={draft.sources} blockedSources={draft.blockedSources} lowPrioritySources={draft.lowPrioritySources} health={sourceHealth} /><CommaListField label="Blocked sources" name="blocked-sources" placeholder="Add sources to exclude" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /><CommaListField label="Lower-priority sources" name="low-priority-sources" placeholder="Add sources to refresh later" value={draft.lowPrioritySources} onChange={(values) => update('lowPrioritySources', values)} /></fieldset>
+      <fieldset><legend>Sources</legend><p className="source-health-note">Hacker News and arXiv have public adapters today. Blocked sources are excluded from refresh; lower-priority sources remain eligible and run after standard sources.</p><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><DraftSourceHealthList saved={saved} draft={draft} health={sourceHealth} /><CommaListField label="Blocked sources" name="blocked-sources" placeholder="Add sources to exclude" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /><CommaListField label="Lower-priority sources" name="low-priority-sources" placeholder="Add sources to refresh later" value={draft.lowPrioritySources} onChange={(values) => update('lowPrioritySources', values)} /></fieldset>
       <fieldset><legend>Markets & policy</legend><CommaListField label="Companies and tickers" name="tickers" value={draft.tickers} onChange={(values) => update('tickers', values)} /><div className="minor-label">Market indicators</div><div className="chip-list">{indicators.map((indicator) => <Chip key={indicator} active={draft.indicators.includes(indicator)} onClick={() => toggle('indicators', indicator)}>{indicator}</Chip>)}</div><div className="minor-label">Government & policy categories</div><div className="chip-list">{policyCategories.map((category) => <Chip key={category} active={draft.policyCategories.includes(category)} onClick={() => toggle('policyCategories', category)}>{category}</Chip>)}</div></fieldset>
       <fieldset><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}>{analysisStyles.map((style) => <option key={style}>{style}</option>)}</select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}>{briefingLengths.map((length) => <option key={length}>{length}</option>)}</select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value as Preferences['voiceName'])}>{voiceNames.map((voice) => <option key={voice}>{voice}</option>)}</select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}>{updateCadences.map((cadence) => <option key={cadence}>{cadence}</option>)}</select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min={MONTHLY_BUDGET_MIN} max={MONTHLY_BUDGET_MAX} step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
       <fieldset><legend>Private integrations</legend><label className="permission"><input name="calendar-allowed" type="checkbox" checked={draft.calendarAllowed} onChange={(e) => update('calendarAllowed', e.target.checked)} /><Icon name="calendar" /><span><strong>Calendar access</strong><small>Prototype only - no calendar is connected.</small></span></label><label className="permission"><input name="email-allowed" type="checkbox" checked={draft.emailAllowed} onChange={(e) => update('emailAllowed', e.target.checked)} /><Icon name="mail" /><span><strong>Email access</strong><small>Prototype only - no email is connected.</small></span></label></fieldset>
@@ -217,13 +232,27 @@ export function SourceSummary({ selectedSources, blockedSources = [], lowPriorit
 }
 
 export interface ScopedRefreshFeedback {
-  sourceIds: string[]
+  generation: number
   text: string
 }
 
-export function visibleRefreshFeedback(feedback: ScopedRefreshFeedback | null, currentSourceIds: string[]): string {
-  if (!feedback || feedback.sourceIds.length !== currentSourceIds.length) return ''
-  return feedback.sourceIds.every((sourceId, index) => sourceId === currentSourceIds[index]) ? feedback.text : ''
+export interface RefreshContext {
+  generation: number
+  feedback: ScopedRefreshFeedback | null
+}
+
+export function refreshContextAfterSourceSave(context: RefreshContext, previous: SourcePreferences, next: SourcePreferences): RefreshContext {
+  if (!eligibleSourceConfigurationChanged(previous, next)) return context
+  return { generation: context.generation + 1, feedback: null }
+}
+
+export function refreshContextWithFeedback(context: RefreshContext, generation: number, text: string): RefreshContext {
+  if (generation !== context.generation) return context
+  return { ...context, feedback: { generation, text } }
+}
+
+export function visibleRefreshFeedback(feedback: ScopedRefreshFeedback | null, currentGeneration: number): string {
+  return feedback?.generation === currentGeneration ? feedback.text : ''
 }
 
 export function refreshResultMessage(health: SourceHealth[]): string {
@@ -247,7 +276,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   const [articles, setArticles] = useState<StoredArticle[]>(sampleArticles)
   const [sourceHealth, setSourceHealth] = useState<SourceHealth[]>([])
-  const [refreshFeedback, setRefreshFeedback] = useState<ScopedRefreshFeedback | null>(null)
+  const [refreshContext, setRefreshContext] = useState<RefreshContext>({ generation: 0, feedback: null })
   const [speechState, setSpeechState] = useState<'idle' | 'speaking' | 'paused' | 'unsupported'>('idle')
   const searchRef = useRef<HTMLInputElement>(null)
   const activeUtterance = useRef<SpeechSynthesisUtterance | null>(null)
@@ -310,18 +339,18 @@ export default function App() {
   }
   const refresh = async () => {
     const repository = repositoryRef.current
-    const activeSources = configuredSources(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources)
-    const sourceIds = activeSources.map((source) => source.id)
-    if (!repository) { setRefreshFeedback({ sourceIds, text: 'Your local database is still getting ready. Sample content remains available.' }); return }
+    const generation = refreshContext.generation
+    const reportRefresh = (text: string) => setRefreshContext((context) => refreshContextWithFeedback(context, generation, text))
+    if (!repository) { reportRefresh('Your local database is still getting ready. Sample content remains available.'); return }
     setRefreshing(true)
     try {
       const result = await refreshConfiguredSources(repository, preferences.sources, { blockedNames: preferences.blockedSources, lowPriorityNames: preferences.lowPrioritySources })
       setSourceHealth(repository.listSourceHealth())
       setArticles(repository.listArticles())
       setRepositoryStorageBlocked(!result.persisted)
-      setRefreshFeedback({ sourceIds, text: refreshResultMessage(result.health) })
+      reportRefresh(refreshResultMessage(result.health))
     } catch {
-      setRefreshFeedback({ sourceIds, text: 'Refresh could not finish. Your saved local content is still available.' })
+      reportRefresh('Refresh could not finish. Your saved local content is still available.')
     } finally {
       setRefreshing(false)
     }
@@ -336,15 +365,14 @@ export default function App() {
     } else {
       for (const sourceId of reselectedIds) pendingReselections.current.add(sourceId)
     }
+    setRefreshContext((context) => refreshContextAfterSourceSave(context, preferences, draft))
     setPreferences(draft)
     const persisted = writeItem(storage, PREFERENCES_KEY, JSON.stringify(draft)) && writeItem(storage, ONBOARDED_KEY, 'true')
     setProfileStorageBlocked(!persisted)
     setShowPreferences(false)
   }
   const openPreferences = () => setShowPreferences(true)
-  const currentSources = useMemo(() => configuredSources(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources])
-  const currentSourceIds = useMemo(() => currentSources.map((source) => source.id), [currentSources])
-  const refreshNote = visibleRefreshFeedback(refreshFeedback, currentSourceIds)
+  const refreshNote = visibleRefreshFeedback(refreshContext.feedback, refreshContext.generation)
   const currentSourceHealth = useMemo(() => selectedHealth(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, sourceHealth), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, sourceHealth])
   const lastLiveUpdated = useMemo(() => latestDate(currentSourceHealth.map((entry) => entry.lastLiveAt)), [currentSourceHealth])
   const lastRefreshAttempt = useMemo(() => latestDate(currentSourceHealth.filter((entry) => entry.state !== 'unavailable').map((entry) => entry.checkedAt)), [currentSourceHealth])
@@ -375,6 +403,6 @@ export default function App() {
       <footer><span>Northstar Brief stores articles and source status in a local SQLite database.</span><span>Public feeds are optional. Sample fallback stays available when a source is offline; calendar, email, and background jobs are not connected.</span></footer>
     </main>
     {historyOpen && <HistoryDrawer items={matchingHistory} query={query} onClose={() => setHistoryOpen(false)} onRead={speak} />}
-    {showPreferences && <div className="dialog-backdrop"><PreferencesPanel draft={draft} setDraft={setDraft} onSave={savePreferences} onClose={() => setShowPreferences(false)} sourceHealth={sourceHealth} /></div>}
+    {showPreferences && <div className="dialog-backdrop"><PreferencesPanel saved={preferences} draft={draft} setDraft={setDraft} onSave={savePreferences} onClose={() => setShowPreferences(false)} sourceHealth={sourceHealth} /></div>}
   </div>
 }
