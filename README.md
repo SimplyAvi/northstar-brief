@@ -15,6 +15,8 @@ npm run dev
 
 The development server prints the local URL to open. The prototype requires no secrets or external services. Run `npm run lint` for the configured TypeScript static check and `npm test` for the pure state and preference test suite.
 
+RSS refreshes use an allowlisted same-origin bridge in the local Vite server so feeds are never requested cross-origin by the browser. The bridge is available in both `npm run dev` and `npm run preview`; it requires no account, key, or paid proxy. Static hosting without that local endpoint retains the honest sample fallback.
+
 ## Why this name
 
 `Jarvis` is heavily used across GitHub projects and is associated with an existing fictional assistant brand.
@@ -415,4 +417,4 @@ GitHub projects to inspect for UI inspiration:
 
 This repository contains a TypeScript, React, and Vite desktop MVP. It provides the responsive dark dashboard, local first-run preferences, sample-content personalization, watchlist and history views, browser SpeechSynthesis read-aloud controls, and a local SQLite article/source-status repository persisted in browser storage when available.
 
-The Refresh latest action can use the free public Hacker News API and an arXiv RSS adapter when those sources are selected. Fetched articles are stored locally, searchable, and shown with their real source links. The app remains useful with no network or secrets: bundled samples have no external links, and failed live sources are explicitly marked as sample fallback in both the dashboard and Preferences. GDELT, other source adapters, generated answers, model calls, accounts, calendar, email, and background jobs are not connected yet.
+The Refresh latest action can use the free public Hacker News API and arXiv through the local RSS bridge when those sources are selected. Fetched articles are stored locally, searchable, and shown with their real source links. The app remains useful with no network or secrets: bundled samples have no external links, and failed live sources are explicitly marked as sample fallback in both the dashboard and Preferences. GDELT, other source adapters, generated answers, model calls, accounts, calendar, email, and background jobs are not connected yet.

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { refreshResultMessage, SourceHealthList, SourceSummary, visibleRefreshFeedback } from './App'
+import { refreshResultMessage, reselectedPublicSourceIds, resetReselectedSourceHealth, SourceHealthList, SourceSummary, visibleRefreshFeedback } from './App'
 import type { SourceHealth } from './repository'
 
 const health: SourceHealth[] = [
@@ -21,6 +21,21 @@ describe('selected source status', () => {
     expect(output).toContain('Hacker News: Live')
     expect(output).not.toContain('arXiv')
     expect(output).not.toContain('Sample fallback')
+  })
+
+  it('resets a reselected source to pending while labelling historical health', () => {
+    const reselected = reselectedPublicSourceIds(
+      { sources: [], blockedSources: [], lowPrioritySources: [] },
+      { sources: ['arXiv'], blockedSources: [], lowPrioritySources: [] },
+    )
+    const reset = resetReselectedSourceHealth(health, reselected)
+    const summary = renderToStaticMarkup(<SourceSummary selectedSources={['arXiv']} health={reset} onOpen={() => {}} />)
+    const preferences = renderToStaticMarkup(<SourceHealthList selectedSources={['arXiv']} health={reset} />)
+
+    expect(summary).toContain('arXiv: Refresh pending')
+    expect(summary).not.toContain('Sample fallback')
+    expect(preferences).toContain('Historical last-known status: Sample fallback, checked Sep 3, 2026')
+    expect(reselected).toEqual(['arxiv-ai'])
   })
 
   it('separates configured status from preferences without an adapter', () => {

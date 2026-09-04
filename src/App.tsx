@@ -109,11 +109,45 @@ function configuredSources(selectedNames: string[], blockedNames: string[] = [],
   return selectPublicSources(selectedNames, blockedNames, lowPriorityNames)
 }
 
+type SourcePreferences = Pick<Preferences, 'sources' | 'blockedSources' | 'lowPrioritySources'>
+
+export function reselectedPublicSourceIds(previous: SourcePreferences, next: SourcePreferences): string[] {
+  const previousIds = new Set(configuredSources(previous.sources, previous.blockedSources, previous.lowPrioritySources).map((source) => source.id))
+  return configuredSources(next.sources, next.blockedSources, next.lowPrioritySources).map((source) => source.id).filter((sourceId) => !previousIds.has(sourceId))
+}
+
 function sourceStateLabel(state: SourceHealth['state']): string {
   if (state === 'fallback') return 'Sample fallback'
   if (state === 'live') return 'Live'
-  if (state === 'unavailable') return 'Unavailable'
+  if (state === 'unavailable') return 'Refresh pending'
   return 'Local sample'
+}
+
+function sourceHealthDate(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.valueOf())) return 'an unknown time'
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
+}
+
+export function resetReselectedSourceHealth(health: SourceHealth[], sourceIds: string[]): SourceHealth[] {
+  const reselected = new Set(sourceIds)
+  return health.map((entry) => {
+    if (!reselected.has(entry.sourceId) || entry.state === 'unavailable') return entry
+    return {
+      ...entry,
+      state: 'unavailable',
+      detail: `Refresh pending. Historical last-known status: ${sourceStateLabel(entry.state)}, checked ${sourceHealthDate(entry.checkedAt)}.`,
+      articleCount: 0,
+    }
+  })
+}
+
+function applyReselectionReset(repository: BriefRepository, sourceIds: string[]): { health: SourceHealth[]; persisted: boolean } {
+  const previous = repository.listSourceHealth()
+  const health = resetReselectedSourceHealth(previous, sourceIds)
+  const changed = health.filter((entry, index) => entry !== previous[index])
+  for (const entry of changed) repository.saveSourceHealth(entry)
+  return { health, persisted: !changed.length || repository.persist() }
 }
 
 function selectedHealth(selectedNames: string[], blockedNames: string[], lowPriorityNames: string[], health: SourceHealth[]): SourceHealth[] {
@@ -218,6 +252,7 @@ export default function App() {
   const searchRef = useRef<HTMLInputElement>(null)
   const activeUtterance = useRef<SpeechSynthesisUtterance | null>(null)
   const repositoryRef = useRef<BriefRepository | null>(null)
+  const pendingReselections = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -235,14 +270,17 @@ export default function App() {
     void openSqliteBriefRepository(storage).then((repository) => {
       if (!active) return
       repositoryRef.current = repository
+      let persistenceAvailable = Boolean(storage)
       if (!repository.countArticles()) {
         repository.saveArticles(sampleArticles)
-        setRepositoryStorageBlocked(!repository.persist())
-      } else if (!storage) {
-        setRepositoryStorageBlocked(true)
+        persistenceAvailable = repository.persist()
       }
+      const reset = applyReselectionReset(repository, [...pendingReselections.current])
+      pendingReselections.current.clear()
+      persistenceAvailable = persistenceAvailable && reset.persisted
+      setRepositoryStorageBlocked(!persistenceAvailable)
       setArticles(repository.listArticles())
-      setSourceHealth(repository.listSourceHealth())
+      setSourceHealth(reset.health)
     }).catch(() => {
       if (active) setRepositoryStorageBlocked(true)
     })
@@ -289,6 +327,15 @@ export default function App() {
     }
   }
   const savePreferences = () => {
+    const reselectedIds = reselectedPublicSourceIds(preferences, draft)
+    const repository = repositoryRef.current
+    if (repository) {
+      const reset = applyReselectionReset(repository, reselectedIds)
+      setSourceHealth(reset.health)
+      if (!reset.persisted) setRepositoryStorageBlocked(true)
+    } else {
+      for (const sourceId of reselectedIds) pendingReselections.current.add(sourceId)
+    }
     setPreferences(draft)
     const persisted = writeItem(storage, PREFERENCES_KEY, JSON.stringify(draft)) && writeItem(storage, ONBOARDED_KEY, 'true')
     setProfileStorageBlocked(!persisted)
@@ -300,7 +347,7 @@ export default function App() {
   const refreshNote = visibleRefreshFeedback(refreshFeedback, currentSourceIds)
   const currentSourceHealth = useMemo(() => selectedHealth(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, sourceHealth), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, sourceHealth])
   const lastLiveUpdated = useMemo(() => latestDate(currentSourceHealth.map((entry) => entry.lastLiveAt)), [currentSourceHealth])
-  const lastRefreshAttempt = useMemo(() => latestDate(currentSourceHealth.map((entry) => entry.checkedAt)), [currentSourceHealth])
+  const lastRefreshAttempt = useMemo(() => latestDate(currentSourceHealth.filter((entry) => entry.state !== 'unavailable').map((entry) => entry.checkedAt)), [currentSourceHealth])
   const fallbackAttempt = fallbackAttemptStatus(lastRefreshAttempt, lastLiveUpdated)
   const matchingHistory = useMemo(() => articles.filter((item) => `${item.title} ${item.summary} ${item.sourceName} ${item.category}`.toLowerCase().includes(query.toLowerCase())), [articles, query])
   const technologyArticles = useMemo(() => articles.filter((item) => ['Technology', 'Infrastructure', 'Models', 'Cybersecurity', 'Research'].includes(item.category)).slice(0, 3), [articles])

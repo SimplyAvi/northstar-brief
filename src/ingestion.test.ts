@@ -149,7 +149,7 @@ describe('source eligibility', () => {
       },
     })
 
-    expect(requests[0]).toBe('https://export.arxiv.org/rss/cs.AI')
+    expect(requests[0]).toBe('/api/rss/arxiv-ai')
     expect(requests[1]).toBe('https://hacker-news.firebaseio.com/v0/topstories.json')
     expect(result.health.map((entry) => entry.sourceName)).toEqual(['arXiv', 'Hacker News'])
   })

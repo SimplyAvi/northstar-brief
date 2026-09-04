@@ -3,7 +3,7 @@ import { safeWebUrl } from './source-url'
 
 export const publicSources: StoredSource[] = [
   { id: 'hacker-news', name: 'Hacker News', kind: 'hacker-news', endpoint: 'https://hacker-news.firebaseio.com/v0/topstories.json' },
-  { id: 'arxiv-ai', name: 'arXiv', kind: 'rss', endpoint: 'https://export.arxiv.org/rss/cs.AI' },
+  { id: 'arxiv-ai', name: 'arXiv', kind: 'rss', endpoint: '/api/rss/arxiv-ai' },
 ]
 
 export const sampleArticles: StoredArticle[] = [
