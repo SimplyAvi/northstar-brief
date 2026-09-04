@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildWatchlist, dayPlan, marketRows, morningSynopsis } from './data'
-import { publicSources, refreshConfiguredSources, sampleArticles } from './ingestion'
+import { hasSourceName, publicSources, refreshConfiguredSources, sampleArticles, selectPublicSources } from './ingestion'
 import { openSqliteBriefRepository, type BriefRepository, type SourceHealth, type StoredArticle } from './repository'
 import {
   analysisStyles,
@@ -105,9 +105,8 @@ function CommaListField({ label, name, placeholder, value, onChange }: { label: 
   </label>
 }
 
-function configuredSources(selectedNames: string[]) {
-  const selected = new Set(selectedNames)
-  return publicSources.filter((source) => selected.has(source.name))
+function configuredSources(selectedNames: string[], blockedNames: string[] = [], lowPriorityNames: string[] = []) {
+  return selectPublicSources(selectedNames, blockedNames, lowPriorityNames)
 }
 
 function sourceStateLabel(state: SourceHealth['state']): string {
@@ -117,8 +116,8 @@ function sourceStateLabel(state: SourceHealth['state']): string {
   return 'Local sample'
 }
 
-function selectedHealth(selectedNames: string[], health: SourceHealth[]): SourceHealth[] {
-  const selectedIds = new Set(configuredSources(selectedNames).map((source) => source.id))
+function selectedHealth(selectedNames: string[], blockedNames: string[], lowPriorityNames: string[], health: SourceHealth[]): SourceHealth[] {
+  const selectedIds = new Set(configuredSources(selectedNames, blockedNames, lowPriorityNames).map((source) => source.id))
   return health.filter((entry) => selectedIds.has(entry.sourceId))
 }
 
@@ -127,10 +126,10 @@ function latestDate(values: Array<string | null>): Date | null {
   return timestamps.length ? new Date(Math.max(...timestamps.map((value) => value.valueOf()))) : null
 }
 
-export function SourceHealthList({ selectedSources, health }: { selectedSources: string[]; health: SourceHealth[] }) {
-  const configured = configuredSources(selectedSources)
-  const configuredNames = new Set(publicSources.map((source) => source.name))
-  const savedOnly = selectedSources.filter((name) => !configuredNames.has(name))
+export function SourceHealthList({ selectedSources, blockedSources = [], lowPrioritySources = [], health }: { selectedSources: string[]; blockedSources?: string[]; lowPrioritySources?: string[]; health: SourceHealth[] }) {
+  const configured = configuredSources(selectedSources, blockedSources, lowPrioritySources)
+  const savedOnly = selectedSources.filter((name) => !publicSources.some((source) => hasSourceName([name], source.name)))
+  const excluded = publicSources.filter((source) => hasSourceName(selectedSources, source.name) && hasSourceName(blockedSources, source.name))
   const byId = new Map(health.map((entry) => [entry.sourceId, entry]))
   if (!selectedSources.length) return <p className="source-health-note">No public sources are selected. Refresh keeps your saved sample content available.</p>
   return <>
@@ -138,8 +137,9 @@ export function SourceHealthList({ selectedSources, health }: { selectedSources:
       const entry = byId.get(source.id)
       const state = entry?.state ?? 'unavailable'
       const detail = entry?.detail ?? 'Not refreshed yet. Local sample content remains available.'
-      return <div className="source-health-row" key={source.id}><div><strong>{source.name}</strong><small>{detail}</small></div><span className={`source-state ${state}`}>{entry ? sourceStateLabel(state) : 'Not refreshed'}</span></div>
-    })}</div> : <p className="source-health-note">None of your selected source preferences has a public adapter yet. Local demo samples remain available.</p>}
+      return <div className="source-health-row" key={source.id}><div><strong>{source.name}{hasSourceName(lowPrioritySources, source.name) ? <span className="priority-label">Lower priority</span> : null}</strong><small>{detail}</small></div><span className={`source-state ${state}`}>{entry ? sourceStateLabel(state) : 'Not refreshed'}</span></div>
+    })}</div> : <p className="source-health-note">{excluded.length ? 'No selected public adapter is currently eligible for refresh.' : 'None of your selected source preferences has a public adapter yet.'} Local demo samples remain available.</p>}
+    {excluded.length ? <p className="source-health-note saved-only">Excluded from public refresh: {excluded.map((source) => source.name).join(', ')}.</p> : null}
     {savedOnly.length ? <p className="source-health-note saved-only">Saved preference only - no public adapter yet: {savedOnly.join(', ')}.</p> : null}
   </>
 }
@@ -153,7 +153,7 @@ function PreferencesPanel({ draft, setDraft, onSave, onClose, sourceHealth }: { 
     <div className="panel-top"><div><p className="eyebrow">Local profile</p><h2 id="preferences-title">Tune your briefing</h2><p>Public sources are optional. Refresh stores usable results locally and keeps sample context when a source is unavailable.</p></div><button className="icon-button" onClick={onClose} aria-label="Close preferences and keep local edits">×</button></div>
     <div className="preferences-scroll">
       <fieldset><legend>What should Northstar track?</legend><div className="chip-list">{topics.map((topic) => <Chip key={topic} active={activeInterests.has(topic)} onClick={() => setDraft({ ...draft, ...toggleTopicInterest(draft, topic) })}>{topic}</Chip>)}</div><CommaListField label="Custom interests" name="custom-interests" placeholder="Space, retail, climate..." value={draft.customInterests} onChange={(values) => update('customInterests', values)} /></fieldset>
-      <fieldset><legend>Sources</legend><p className="source-health-note">Hacker News and arXiv have public adapters today. Other saved source choices remain profile preferences until their adapter is added.</p><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><SourceHealthList selectedSources={draft.sources} health={sourceHealth} /><CommaListField label="Blocked or low-priority sources" name="blocked-sources" placeholder="Add sources to avoid" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /></fieldset>
+      <fieldset><legend>Sources</legend><p className="source-health-note">Hacker News and arXiv have public adapters today. Blocked sources are excluded from refresh; lower-priority sources remain eligible and run after standard sources.</p><div className="chip-list">{sources.map((source) => <Chip key={source} active={draft.sources.includes(source)} onClick={() => toggle('sources', source)}>{source}</Chip>)}</div><SourceHealthList selectedSources={draft.sources} blockedSources={draft.blockedSources} lowPrioritySources={draft.lowPrioritySources} health={sourceHealth} /><CommaListField label="Blocked sources" name="blocked-sources" placeholder="Add sources to exclude" value={draft.blockedSources} onChange={(values) => update('blockedSources', values)} /><CommaListField label="Lower-priority sources" name="low-priority-sources" placeholder="Add sources to refresh later" value={draft.lowPrioritySources} onChange={(values) => update('lowPrioritySources', values)} /></fieldset>
       <fieldset><legend>Markets & policy</legend><CommaListField label="Companies and tickers" name="tickers" value={draft.tickers} onChange={(values) => update('tickers', values)} /><div className="minor-label">Market indicators</div><div className="chip-list">{indicators.map((indicator) => <Chip key={indicator} active={draft.indicators.includes(indicator)} onClick={() => toggle('indicators', indicator)}>{indicator}</Chip>)}</div><div className="minor-label">Government & policy categories</div><div className="chip-list">{policyCategories.map((category) => <Chip key={category} active={draft.policyCategories.includes(category)} onClick={() => toggle('policyCategories', category)}>{category}</Chip>)}</div></fieldset>
       <fieldset><legend>How should your brief feel?</legend><div className="split-fields"><label className="field"><span>Analysis style</span><select name="analysis-style" value={draft.analysisStyle} onChange={(e) => update('analysisStyle', e.target.value as Preferences['analysisStyle'])}>{analysisStyles.map((style) => <option key={style}>{style}</option>)}</select></label><label className="field"><span>Briefing length</span><select name="briefing-length" value={draft.briefingLength} onChange={(e) => update('briefingLength', e.target.value as Preferences['briefingLength'])}>{briefingLengths.map((length) => <option key={length}>{length}</option>)}</select></label></div><div className="split-fields"><label className="field"><span>Voice</span><select name="voice" value={draft.voiceName} onChange={(e) => update('voiceName', e.target.value as Preferences['voiceName'])}>{voiceNames.map((voice) => <option key={voice}>{voice}</option>)}</select></label><label className="field"><span>Update cadence</span><select name="update-cadence" value={draft.updateCadence} onChange={(e) => update('updateCadence', e.target.value as Preferences['updateCadence'])}>{updateCadences.map((cadence) => <option key={cadence}>{cadence}</option>)}</select></label></div><label className="field budget"><span>Monthly model budget target <strong>${draft.monthlyBudget.toFixed(0)}</strong></span><input name="monthly-budget" type="range" min={MONTHLY_BUDGET_MIN} max={MONTHLY_BUDGET_MAX} step="1" value={draft.monthlyBudget} onChange={(e) => update('monthlyBudget', Number(e.target.value))} /></label></fieldset>
       <fieldset><legend>Private integrations</legend><label className="permission"><input name="calendar-allowed" type="checkbox" checked={draft.calendarAllowed} onChange={(e) => update('calendarAllowed', e.target.checked)} /><Icon name="calendar" /><span><strong>Calendar access</strong><small>Prototype only - no calendar is connected.</small></span></label><label className="permission"><input name="email-allowed" type="checkbox" checked={draft.emailAllowed} onChange={(e) => update('emailAllowed', e.target.checked)} /><Icon name="mail" /><span><strong>Email access</strong><small>Prototype only - no email is connected.</small></span></label></fieldset>
@@ -171,15 +171,34 @@ function HistoryDrawer({ items, query, onClose, onRead }: { items: StoredArticle
   </aside>
 }
 
-export function SourceSummary({ selectedSources, health, onOpen }: { selectedSources: string[]; health: SourceHealth[]; onOpen: () => void }) {
-  const configured = configuredSources(selectedSources)
+export function SourceSummary({ selectedSources, blockedSources = [], lowPrioritySources = [], health, onOpen }: { selectedSources: string[]; blockedSources?: string[]; lowPrioritySources?: string[]; health: SourceHealth[]; onOpen: () => void }) {
+  const configured = configuredSources(selectedSources, blockedSources, lowPrioritySources)
   const byId = new Map(health.map((entry) => [entry.sourceId, entry]))
   const current = configured.map((source) => ({ source, health: byId.get(source.id) }))
   const fallbacks = current.filter((entry) => entry.health?.state === 'fallback')
   const copy = current.length
-    ? `Selected public sources - ${current.map(({ source, health: entry }) => `${source.name}: ${entry ? sourceStateLabel(entry.state) : 'Not refreshed'}`).join(' · ')}${fallbacks.length ? '. Local demo samples remain available.' : ''}`
-    : 'No selected source has a public adapter. Local demo samples are ready.'
+    ? `Selected public sources - ${current.map(({ source, health: entry }) => `${source.name}${hasSourceName(lowPrioritySources, source.name) ? ' (lower priority)' : ''}: ${entry ? sourceStateLabel(entry.state) : 'Not refreshed'}`).join(' · ')}${fallbacks.length ? '. Local demo samples remain available.' : ''}`
+    : 'No selected source is eligible for public refresh. Local demo samples are ready.'
   return <div className={`source-summary${fallbacks.length ? ' has-fallback' : ''}`} role="status"><span className="status-signal" /><span className="source-summary-copy">{copy}</span><button onClick={onOpen}>View source status <Icon name="arrow" size={14} /></button></div>
+}
+
+export interface ScopedRefreshFeedback {
+  sourceIds: string[]
+  text: string
+}
+
+export function visibleRefreshFeedback(feedback: ScopedRefreshFeedback | null, currentSourceIds: string[]): string {
+  if (!feedback || feedback.sourceIds.length !== currentSourceIds.length) return ''
+  return feedback.sourceIds.every((sourceId, index) => sourceId === currentSourceIds[index]) ? feedback.text : ''
+}
+
+export function refreshResultMessage(health: SourceHealth[]): string {
+  const liveNames = health.filter((entry) => entry.state === 'live').map((entry) => entry.sourceName)
+  const fallbackNames = health.filter((entry) => entry.state === 'fallback').map((entry) => entry.sourceName)
+  if (!health.length) return 'No selected source is eligible for public refresh. Your local demo samples and saved history are unchanged.'
+  if (fallbackNames.length && !liveNames.length) return `${fallbackNames.join(', ')} used local sample fallback. Saved live history remains available.`
+  if (fallbackNames.length) return `Live: ${liveNames.join(', ')}. Sample fallback: ${fallbackNames.join(', ')}. Saved history remains available.`
+  return `Live refresh complete: ${liveNames.join(', ')}. Articles were refreshed in local history.`
 }
 
 export default function App() {
@@ -194,7 +213,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   const [articles, setArticles] = useState<StoredArticle[]>(sampleArticles)
   const [sourceHealth, setSourceHealth] = useState<SourceHealth[]>([])
-  const [refreshNote, setRefreshNote] = useState('')
+  const [refreshFeedback, setRefreshFeedback] = useState<ScopedRefreshFeedback | null>(null)
   const [speechState, setSpeechState] = useState<'idle' | 'speaking' | 'paused' | 'unsupported'>('idle')
   const searchRef = useRef<HTMLInputElement>(null)
   const activeUtterance = useRef<SpeechSynthesisUtterance | null>(null)
@@ -253,21 +272,18 @@ export default function App() {
   }
   const refresh = async () => {
     const repository = repositoryRef.current
-    if (!repository) { setRefreshNote('Your local database is still getting ready. Sample content remains available.'); return }
+    const activeSources = configuredSources(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources)
+    const sourceIds = activeSources.map((source) => source.id)
+    if (!repository) { setRefreshFeedback({ sourceIds, text: 'Your local database is still getting ready. Sample content remains available.' }); return }
     setRefreshing(true)
     try {
-      const result = await refreshConfiguredSources(repository, preferences.sources)
+      const result = await refreshConfiguredSources(repository, preferences.sources, { blockedNames: preferences.blockedSources, lowPriorityNames: preferences.lowPrioritySources })
       setSourceHealth(repository.listSourceHealth())
       setArticles(repository.listArticles())
       setRepositoryStorageBlocked(!result.persisted)
-      const liveNames = result.health.filter((entry) => entry.state === 'live').map((entry) => entry.sourceName)
-      const fallbackNames = result.health.filter((entry) => entry.state === 'fallback').map((entry) => entry.sourceName)
-      if (!result.health.length) setRefreshNote('No selected source has a public adapter yet. Your local demo samples and saved history are unchanged.')
-      else if (fallbackNames.length && !liveNames.length) setRefreshNote(`${fallbackNames.join(', ')} used local sample fallback. Saved live history remains available.`)
-      else if (fallbackNames.length) setRefreshNote(`Live: ${liveNames.join(', ')}. Sample fallback: ${fallbackNames.join(', ')}. Saved history remains available.`)
-      else setRefreshNote(`Live refresh complete: ${liveNames.join(', ')}. New articles were added to local history.`)
+      setRefreshFeedback({ sourceIds, text: refreshResultMessage(result.health) })
     } catch {
-      setRefreshNote('Refresh could not finish. Your saved local content is still available.')
+      setRefreshFeedback({ sourceIds, text: 'Refresh could not finish. Your saved local content is still available.' })
     } finally {
       setRefreshing(false)
     }
@@ -279,7 +295,10 @@ export default function App() {
     setShowPreferences(false)
   }
   const openPreferences = () => setShowPreferences(true)
-  const currentSourceHealth = useMemo(() => selectedHealth(preferences.sources, sourceHealth), [preferences.sources, sourceHealth])
+  const currentSources = useMemo(() => configuredSources(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources])
+  const currentSourceIds = useMemo(() => currentSources.map((source) => source.id), [currentSources])
+  const refreshNote = visibleRefreshFeedback(refreshFeedback, currentSourceIds)
+  const currentSourceHealth = useMemo(() => selectedHealth(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, sourceHealth), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, sourceHealth])
   const lastLiveUpdated = useMemo(() => latestDate(currentSourceHealth.map((entry) => entry.lastLiveAt)), [currentSourceHealth])
   const lastRefreshAttempt = useMemo(() => latestDate(currentSourceHealth.map((entry) => entry.checkedAt)), [currentSourceHealth])
   const fallbackAttempt = fallbackAttemptStatus(lastRefreshAttempt, lastLiveUpdated)
@@ -298,7 +317,7 @@ export default function App() {
       {query && <div className="search-feedback" role="status">Searching {articles.length} locally stored article{articles.length === 1 ? '' : 's'} · {matchingHistory.length} match{matchingHistory.length === 1 ? '' : 'es'} · no live answer is generated.</div>}
       <div className="status-line"><span className="status-signal" />{refreshStatus(preferences.updateCadence, lastLiveUpdated)}<button onClick={openPreferences}>Configure automation <Icon name="arrow" size={14} /></button></div>
       {fallbackAttempt && <div className="refresh-attempt-note" role="status">{fallbackAttempt}</div>}
-      <SourceSummary selectedSources={preferences.sources} health={sourceHealth} onOpen={openPreferences} />
+      <SourceSummary selectedSources={preferences.sources} blockedSources={preferences.blockedSources} lowPrioritySources={preferences.lowPrioritySources} health={sourceHealth} onOpen={openPreferences} />
       {refreshNote && <div className="search-feedback" role="status">{refreshNote}</div>}
       {repositoryStorageBlocked && <div className="search-feedback" role="status">Local database persistence is unavailable · refreshed articles and source status apply to this session only.</div>}
       {profileStorageBlocked && <div className="search-feedback" role="status">Profile persistence is unavailable · your preference changes apply to this session only.</div>}

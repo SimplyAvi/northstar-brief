@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fetchHackerNews, parseRss, refreshConfiguredSources, sampleArticles } from './ingestion'
-import { SqliteBriefRepository, type BriefRepository, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
+import { BRIEF_DATABASE_KEY, restoreSqliteBriefRepository, SqliteBriefRepository, type BriefRepository, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
 import { safeWebUrl } from './source-url'
 
 const rssSource: StoredSource = { id: 'test-rss', name: 'Test RSS', kind: 'rss', endpoint: 'https://example.com/feed.xml' }
@@ -70,7 +70,7 @@ describe('ingestion failure handling', () => {
     repository.saveSourceHealth({ sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: 'Previously refreshed.', articleCount: 1, checkedAt: '2026-09-02T09:01:00.000Z', lastLiveAt: '2026-09-02T09:01:00.000Z' })
     const originalIds = repository.articles.map((article) => article.id)
 
-    const result = await refreshConfiguredSources(repository, ['Hacker News'], async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }))
+    const result = await refreshConfiguredSources(repository, ['Hacker News'], { fetcher: async () => ({ ok: false, status: 503, json: async () => null, text: async () => '' }) })
 
     expect(result.health).toEqual([expect.objectContaining({ sourceName: 'Hacker News', state: 'fallback', articleCount: 0, lastLiveAt: '2026-09-02T09:01:00.000Z', detail: expect.stringContaining('saved live history was kept') })])
     expect(repository.articles.map((article) => article.id)).toEqual(originalIds)
@@ -81,10 +81,13 @@ describe('ingestion failure handling', () => {
   it('times out a stalled source and aborts its in-flight request', async () => {
     const repository = new RecordingRepository()
     let signal: AbortSignal | undefined
-    const result = await refreshConfiguredSources(repository, ['Hacker News'], (_input, options) => {
-      signal = options?.signal
-      return new Promise<never>(() => {})
-    }, 5)
+    const result = await refreshConfiguredSources(repository, ['Hacker News'], {
+      fetcher: (_input, fetchOptions) => {
+        signal = fetchOptions?.signal
+        return new Promise<never>(() => {})
+      },
+      timeoutMs: 5,
+    })
 
     expect(result.health).toEqual([expect.objectContaining({ state: 'fallback', detail: expect.stringContaining('timed out') })])
     expect(signal?.aborted).toBe(true)
@@ -92,7 +95,7 @@ describe('ingestion failure handling', () => {
 
   it('reports when refreshed state could only be kept for the current session', async () => {
     const repository = new RecordingRepository(false)
-    const result = await refreshConfiguredSources(repository, [], async () => ({ ok: true, status: 200, json: async () => [], text: async () => '' }))
+    const result = await refreshConfiguredSources(repository, [])
     expect(result.persisted).toBe(false)
   })
 })
@@ -107,11 +110,48 @@ describe('article history refresh', () => {
     let refresh = 0
     const fetcher = async () => ({ ok: true, status: 200, json: async () => null, text: async () => feeds[refresh++] })
 
-    await refreshConfiguredSources(repository, ['arXiv'], fetcher)
-    await refreshConfiguredSources(repository, ['arXiv'], fetcher)
+    await refreshConfiguredSources(repository, ['arXiv'], { fetcher })
+    const result = await refreshConfiguredSources(repository, ['arXiv'], { fetcher })
 
     expect(repository.articles.map((article) => article.title)).toEqual(['Updated first version', 'Second story'])
     expect(new Set(repository.articles.map((article) => article.id)).size).toBe(2)
+    expect(result.health[0]?.detail).toContain('fetched and stored')
+    expect(result.health[0]?.detail).not.toContain('added')
+  })
+})
+
+describe('source eligibility', () => {
+  it('does not request or report a selected blocked source', async () => {
+    const repository = new RecordingRepository()
+    let requests = 0
+    const result = await refreshConfiguredSources(repository, ['Hacker News'], {
+      blockedNames: [' hacker news '],
+      fetcher: async () => {
+        requests += 1
+        return { ok: true, status: 200, json: async () => [], text: async () => '' }
+      },
+    })
+
+    expect(requests).toBe(0)
+    expect(result.health).toEqual([])
+  })
+
+  it('keeps lower-priority sources eligible and refreshes them last', async () => {
+    const repository = new RecordingRepository()
+    const requests: string[] = []
+    const result = await refreshConfiguredSources(repository, ['Hacker News', 'arXiv'], {
+      lowPriorityNames: ['HACKER NEWS'],
+      fetcher: async (url) => {
+        requests.push(url)
+        if (url.endsWith('topstories.json')) return { ok: true, status: 200, json: async () => [101], text: async () => '' }
+        if (url.includes('/item/')) return { ok: true, status: 200, json: async () => ({ id: 101, type: 'story', title: 'HN story', time: 1_788_422_400 }), text: async () => '' }
+        return { ok: true, status: 200, json: async () => null, text: async () => '<rss><channel><item><title>Research story</title><link>https://example.com/research</link></item></channel></rss>' }
+      },
+    })
+
+    expect(requests[0]).toBe('https://export.arxiv.org/rss/cs.AI')
+    expect(requests[1]).toBe('https://hacker-news.firebaseio.com/v0/topstories.json')
+    expect(result.health.map((entry) => entry.sourceName)).toEqual(['arXiv', 'Hacker News'])
   })
 })
 
@@ -128,5 +168,25 @@ describe('SQLite repository', () => {
     expect(repository.listSourceHealth()).toEqual([expect.objectContaining({ sourceName: 'Test RSS', state: 'live', lastLiveAt: '2026-09-03T09:01:00.000Z' })])
     repository.saveArticles([{ id: 'article-2', sourceId: rssSource.id, sourceName: rssSource.name, title: 'Later story', summary: 'New local record', url: 'https://example.com/later', publishedAt: '2026-09-03T10:00:00.000Z', category: 'Technology', origin: 'live' }])
     expect(repository.listArticles()).toHaveLength(2)
+  })
+
+  it('recovers corrupt persisted bytes without overwriting them', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const corrupt = btoa('not a sqlite database')
+    let stored = corrupt
+    let writes = 0
+    const storage = {
+      getItem: (key: string) => key === BRIEF_DATABASE_KEY ? stored : null,
+      setItem: (_key: string, value: string) => { writes += 1; stored = value },
+    }
+
+    const repository = restoreSqliteBriefRepository((data) => new SQL.Database(data), storage)
+    repository.saveArticles([sampleArticles[0]])
+
+    expect(repository.listArticles()).toHaveLength(1)
+    expect(repository.persist()).toBe(false)
+    expect(writes).toBe(0)
+    expect(stored).toBe(corrupt)
   })
 })

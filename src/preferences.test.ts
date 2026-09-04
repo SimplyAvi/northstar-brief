@@ -77,8 +77,9 @@ describe('normalizePreferences', () => {
   })
 
   it('repairs list fields that are not arrays of strings', () => {
-    const loaded = loadPreferences(stored({ ...defaultPreferences, blockedSources: null, tickers: [1, 'NVDA', null, ' MSFT '], interests: 'Markets' }))
+    const loaded = loadPreferences(stored({ ...defaultPreferences, blockedSources: null, lowPrioritySources: 'Blog', tickers: [1, 'NVDA', null, ' MSFT '], interests: 'Markets' }))
     expect(loaded.blockedSources).toEqual([])
+    expect(loaded.lowPrioritySources).toEqual([])
     expect(loaded.tickers).toEqual(['NVDA', 'MSFT'])
     expect(loaded.interests).toEqual(defaultPreferences.interests)
     expect(() => loaded.blockedSources.join(', ')).not.toThrow()
@@ -129,6 +130,7 @@ describe('normalizePreferences', () => {
       ...defaultPreferences,
       interests: ['Energy'],
       blockedSources: ['Tabloid'],
+      lowPrioritySources: ['Blog'],
       tickers: ['AMD'],
       analysisStyle: 'Contrarian',
       briefingLength: 'Quick',

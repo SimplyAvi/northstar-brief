@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { SourceHealthList, SourceSummary } from './App'
+import { refreshResultMessage, SourceHealthList, SourceSummary, visibleRefreshFeedback } from './App'
 import type { SourceHealth } from './repository'
 
 const health: SourceHealth[] = [
-  { sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: '2 live articles added to local history.', articleCount: 2, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: '2026-09-03T09:00:00.000Z' },
+  { sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: '2 live articles fetched and stored in local history.', articleCount: 2, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: '2026-09-03T09:00:00.000Z' },
   { sourceId: 'arxiv-ai', sourceName: 'arXiv', state: 'fallback', detail: 'Local demo samples remain available.', articleCount: 0, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: null },
 ]
 
@@ -29,5 +29,29 @@ describe('selected source status', () => {
     expect(output).toContain('Live')
     expect(output).toContain('Saved preference only - no public adapter yet: Reuters')
     expect(output).not.toContain('arXiv')
+  })
+
+  it('excludes blocked sources from current status without losing stored health', () => {
+    const output = renderToStaticMarkup(<SourceSummary selectedSources={['Hacker News', 'arXiv']} blockedSources={['hacker news']} health={health} onOpen={() => {}} />)
+    expect(output).toContain('arXiv: Sample fallback')
+    expect(output).not.toContain('Hacker News')
+  })
+
+  it('labels lower-priority sources and displays them after standard sources', () => {
+    const output = renderToStaticMarkup(<SourceSummary selectedSources={['Hacker News', 'arXiv']} lowPrioritySources={['Hacker News']} health={health} onOpen={() => {}} />)
+    expect(output).toContain('Hacker News (lower priority): Live')
+    expect(output.indexOf('arXiv')).toBeLessThan(output.indexOf('Hacker News'))
+  })
+
+  it('hides refresh feedback when its source selection is no longer current', () => {
+    const feedback = { sourceIds: ['hacker-news'], text: 'Hacker News used local sample fallback.' }
+    expect(visibleRefreshFeedback(feedback, ['hacker-news'])).toBe(feedback.text)
+    expect(visibleRefreshFeedback(feedback, ['arxiv-ai'])).toBe('')
+    expect(visibleRefreshFeedback(feedback, [])).toBe('')
+  })
+
+  it('describes repeated live refreshes without claiming new insertions', () => {
+    expect(refreshResultMessage([health[0]])).toContain('Articles were refreshed in local history')
+    expect(refreshResultMessage([health[0]])).not.toContain('New articles')
   })
 })

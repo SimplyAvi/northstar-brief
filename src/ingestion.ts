@@ -22,7 +22,31 @@ export interface RefreshResult {
   persisted: boolean
 }
 
+export interface RefreshOptions {
+  blockedNames?: string[]
+  lowPriorityNames?: string[]
+  fetcher?: Fetcher
+  timeoutMs?: number
+}
+
 export const SOURCE_REFRESH_TIMEOUT_MS = 8_000
+
+function normalizedSourceNames(names: string[]): Set<string> {
+  return new Set(names.map((name) => name.trim().toLowerCase()).filter(Boolean))
+}
+
+export function hasSourceName(names: string[], sourceName: string): boolean {
+  return normalizedSourceNames(names).has(sourceName.toLowerCase())
+}
+
+export function selectPublicSources(selectedNames: string[], blockedNames: string[] = [], lowPriorityNames: string[] = []): StoredSource[] {
+  const selected = normalizedSourceNames(selectedNames)
+  const blocked = normalizedSourceNames(blockedNames)
+  const lowPriority = normalizedSourceNames(lowPriorityNames)
+  return publicSources
+    .filter((source) => selected.has(source.name.toLowerCase()) && !blocked.has(source.name.toLowerCase()))
+    .sort((left, right) => Number(lowPriority.has(left.name.toLowerCase())) - Number(lowPriority.has(right.name.toLowerCase())))
+}
 
 function decodeText(value: string): string {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim()
@@ -88,12 +112,12 @@ export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, li
 export async function refreshConfiguredSources(
   repository: BriefRepository,
   selectedNames: string[],
-  fetcher: Fetcher = (input, options) => fetch(input, options) as Promise<FetchResponse>,
-  timeoutMs = SOURCE_REFRESH_TIMEOUT_MS,
+  options: RefreshOptions = {},
 ): Promise<RefreshResult> {
+  const fetcher = options.fetcher ?? ((input, fetchOptions) => fetch(input, fetchOptions) as Promise<FetchResponse>)
+  const timeoutMs = options.timeoutMs ?? SOURCE_REFRESH_TIMEOUT_MS
   const checkedAt = new Date().toISOString()
-  const selected = new Set(selectedNames)
-  const active = publicSources.filter((source) => selected.has(source.name))
+  const active = selectPublicSources(selectedNames, options.blockedNames, options.lowPriorityNames)
   const health: SourceHealth[] = []
   const previousHealth = new Map(repository.listSourceHealth().map((entry) => [entry.sourceId, entry]))
   for (const source of active) {
@@ -104,7 +128,7 @@ export async function refreshConfiguredSources(
         : parseRss(await fetchRss(source, fetcher, signal), source))
       if (!articles.length) throw new Error('The source returned no usable articles')
       repository.saveArticles(articles)
-      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'live' as const, detail: `${articles.length} live article${articles.length === 1 ? '' : 's'} added to local history.`, articleCount: articles.length, checkedAt, lastLiveAt: checkedAt }
+      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'live' as const, detail: `${articles.length} live article${articles.length === 1 ? '' : 's'} fetched and stored in local history.`, articleCount: articles.length, checkedAt, lastLiveAt: checkedAt }
       repository.saveSourceHealth(sourceHealth)
       health.push(sourceHealth)
     } catch (error) {

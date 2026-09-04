@@ -48,6 +48,7 @@ export interface BriefRepository {
 }
 
 type PersistableStorage = Pick<Storage, 'getItem' | 'setItem'>
+type DatabaseFactory = (data?: Uint8Array) => Database
 
 function encode(bytes: Uint8Array): string {
   let binary = ''
@@ -178,9 +179,25 @@ export class SqliteBriefRepository implements BriefRepository {
   }
 }
 
+export function restoreSqliteBriefRepository(createDatabase: DatabaseFactory, storage?: PersistableStorage): SqliteBriefRepository {
+  if (!storage) return new SqliteBriefRepository(createDatabase())
+  let encoded: string | null
+  try {
+    encoded = storage.getItem(BRIEF_DATABASE_KEY)
+  } catch {
+    return new SqliteBriefRepository(createDatabase())
+  }
+  if (!encoded) return new SqliteBriefRepository(createDatabase(), storage)
+  const data = decode(encoded)
+  if (!data) return new SqliteBriefRepository(createDatabase())
+  try {
+    return new SqliteBriefRepository(createDatabase(data), storage)
+  } catch {
+    return new SqliteBriefRepository(createDatabase())
+  }
+}
+
 export async function openSqliteBriefRepository(storage?: PersistableStorage): Promise<SqliteBriefRepository> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl })
-  let data: Uint8Array | undefined
-  try { data = storage ? decode(storage.getItem(BRIEF_DATABASE_KEY) ?? '') : undefined } catch { data = undefined }
-  return new SqliteBriefRepository(new SQL.Database(data), storage)
+  return restoreSqliteBriefRepository((data) => new SQL.Database(data), storage)
 }

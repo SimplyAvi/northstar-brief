@@ -15,6 +15,7 @@ export interface Preferences {
   customInterests: string[]
   sources: string[]
   blockedSources: string[]
+  lowPrioritySources: string[]
   tickers: string[]
   indicators: string[]
   policyCategories: string[]
@@ -38,6 +39,7 @@ export const defaultPreferences: Preferences = {
   customInterests: [],
   sources: ['Reuters', 'Financial Times', 'Hacker News'],
   blockedSources: [],
+  lowPrioritySources: [],
   tickers: ['NVDA', 'MSFT', 'SPY'],
   indicators: ['S&P 500', '10Y Treasury', 'VIX', 'Oil'],
   policyCategories: ['AI regulation', 'Trade & tariffs'],
@@ -112,6 +114,7 @@ export function normalizePreferences(value: unknown): Preferences {
     customInterests: [...new Set([...storedInterests.filter((item) => !matchTopic(item)), ...storedCustomInterests])],
     sources: stringList(record.sources, defaultPreferences.sources),
     blockedSources: stringList(record.blockedSources, defaultPreferences.blockedSources),
+    lowPrioritySources: stringList(record.lowPrioritySources, defaultPreferences.lowPrioritySources),
     tickers: stringList(record.tickers, defaultPreferences.tickers),
     indicators: stringList(record.indicators, defaultPreferences.indicators),
     policyCategories: stringList(record.policyCategories, defaultPreferences.policyCategories),
