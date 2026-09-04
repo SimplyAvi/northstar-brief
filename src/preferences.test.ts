@@ -56,8 +56,10 @@ describe('preferences helpers', () => {
     const fallback = new Date('2026-09-03T10:10:00')
     expect(refreshStatus('Manual only', live)).toContain('last successful live update Sep 2')
     expect(refreshStatus('Manual only', null)).toContain('no successful live refresh yet')
-    expect(fallbackAttemptStatus(fallback, live)).toContain('Last refresh attempt Sep 3')
-    expect(fallbackAttemptStatus(live, live)).toBeNull()
+    expect(fallbackAttemptStatus(fallback, live, true)).toContain('saved live history was kept where available')
+    expect(fallbackAttemptStatus(fallback, null, false)).toContain('no prior live history was available')
+    expect(fallbackAttemptStatus(fallback, null, false)).not.toContain('saved live history')
+    expect(fallbackAttemptStatus(live, live, true)).toBeNull()
   })
 
   it('reports each cadence distinctly and never leaves the cadence unlabelled', () => {

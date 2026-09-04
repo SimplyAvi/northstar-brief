@@ -151,13 +151,16 @@ export function resetSourceHealthToPending(health: SourceHealth[], sourceIds: st
   return health.map((entry) => {
     if (!reselected.has(entry.sourceId)) return entry
     if (entry.state === 'unavailable') {
-      return entry.configurationFingerprint === configurationFingerprint ? entry : { ...entry, configurationFingerprint }
+      return entry.configurationFingerprint === configurationFingerprint && entry.lastLiveAt === null
+        ? entry
+        : { ...entry, lastLiveAt: null, configurationFingerprint }
     }
     return {
       ...entry,
       state: 'unavailable',
       detail: `Refresh pending. Historical last-known status: ${sourceStateLabel(entry.state)}, checked ${sourceHealthDate(entry.checkedAt)}.`,
       articleCount: 0,
+      lastLiveAt: null,
       configurationFingerprint,
     }
   })
@@ -453,7 +456,8 @@ export default function App() {
   const currentSourceHealth = useMemo(() => selectedHealth(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, visibleSourceHealth), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, visibleSourceHealth])
   const lastLiveUpdated = useMemo(() => latestDate(currentSourceHealth.map((entry) => entry.lastLiveAt)), [currentSourceHealth])
   const lastRefreshAttempt = useMemo(() => latestDate(currentSourceHealth.filter((entry) => entry.state !== 'unavailable').map((entry) => entry.checkedAt)), [currentSourceHealth])
-  const fallbackAttempt = fallbackAttemptStatus(lastRefreshAttempt, lastLiveUpdated)
+  const fallbackHasSavedLiveHistory = currentSourceHealth.some((entry) => entry.state === 'fallback' && Boolean(entry.lastLiveAt))
+  const fallbackAttempt = fallbackAttemptStatus(lastRefreshAttempt, lastLiveUpdated, fallbackHasSavedLiveHistory)
   const matchingHistory = useMemo(() => articles.filter((item) => `${item.title} ${item.summary} ${item.sourceName} ${item.category}`.toLowerCase().includes(query.toLowerCase())), [articles, query])
   const technologyArticles = useMemo(() => articles.filter((item) => ['Technology', 'Infrastructure', 'Models', 'Cybersecurity', 'Research'].includes(item.category)).slice(0, 3), [articles])
   const worldArticles = useMemo(() => articles.filter((item) => !['Technology', 'Infrastructure', 'Models', 'Cybersecurity', 'Research'].includes(item.category)).slice(0, 3), [articles])

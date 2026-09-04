@@ -34,6 +34,19 @@ describe('source parsers', () => {
     expect(articles).toEqual([expect.objectContaining({ title: 'Guid story', url: 'https://example.com/from-guid' })])
   })
 
+  it('uses valid RSS summary and date alternates when primary fields are unusable', () => {
+    const [article] = parseRss(`<rss><channel><item>
+      <title>Alternate fields</title><link>https://example.com/alternate</link>
+      <description> </description><content:encoded><![CDATA[Detailed <b>alternate</b> summary]]></content:encoded>
+      <pubDate>not a date</pubDate><dc:date>2026-09-04T12:30:00.000Z</dc:date>
+    </item></channel></rss>`, rssSource)
+
+    expect(article).toEqual(expect.objectContaining({
+      summary: 'Detailed alternate summary',
+      publishedAt: '2026-09-04T12:30:00.000Z',
+    }))
+  })
+
   it('uses the real Hacker News discussion URL only when an item has no outbound source', async () => {
     const requests: string[] = []
     const fetcher = async (url: string) => {

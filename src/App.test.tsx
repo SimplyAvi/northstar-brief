@@ -107,6 +107,8 @@ describe('selected source status', () => {
 
     expect(output).toContain('Hacker News: Refresh pending')
     expect(output).not.toContain('Hacker News: Live')
+    expect(reset[0]?.lastLiveAt).toBeNull()
+    expect(reset[0]?.detail).toContain('Historical last-known status: Live, checked Sep 3, 2026')
   })
 
   it('clears database-readiness feedback when the repository opens', () => {
@@ -129,6 +131,7 @@ describe('selected source status', () => {
     expect(output).toContain('Refresh pending')
     expect(output).toContain('Historical last-known status: Live, checked Sep 3, 2026')
     expect(output).not.toContain('class="source-state live"')
+    expect(visibleHealth[0]?.lastLiveAt).toBeNull()
     expect(sourcePreferencesFingerprint(earlier)).not.toBe(sourcePreferencesFingerprint(reselected))
   })
 

@@ -191,7 +191,10 @@ export function refreshStatus(cadence: UpdateCadence, lastLiveUpdated: Date | nu
   return `Hourly check selected · prototype has no background job · ${updated}`
 }
 
-export function fallbackAttemptStatus(lastAttempt: Date | null, lastLiveUpdated: Date | null): string | null {
+export function fallbackAttemptStatus(lastAttempt: Date | null, lastLiveUpdated: Date | null, hasSavedLiveHistory: boolean): string | null {
   if (!lastAttempt || (lastLiveUpdated && lastAttempt <= lastLiveUpdated)) return null
-  return `Last refresh attempt ${refreshDate(lastAttempt)} used local sample fallback; saved live history was kept.`
+  const history = hasSavedLiveHistory
+    ? 'saved live history was kept where available.'
+    : 'no prior live history was available, so local demo samples remain in view.'
+  return `Last refresh attempt ${refreshDate(lastAttempt)} used local sample fallback; ${history}`
 }

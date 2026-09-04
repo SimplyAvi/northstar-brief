@@ -76,8 +76,12 @@ export function parseRss(xml: string, source: StoredSource): StoredArticle[] {
     const guid = safeWebUrl(decodeText(tag(item, 'guid') ?? ''))
     const url = link ?? guid
     if (!title || !url) return []
-    const summary = decodeText(tag(item, 'description') ?? tag(item, 'content:encoded') ?? '')
-    const date = new Date(decodeText(tag(item, 'pubDate') ?? tag(item, 'dc:date') ?? ''))
+    const description = decodeText(tag(item, 'description') ?? '')
+    const encodedContent = decodeText(tag(item, 'content:encoded') ?? '')
+    const summary = description || encodedContent
+    const date = [tag(item, 'pubDate'), tag(item, 'dc:date')]
+      .map((value) => new Date(decodeText(value ?? '')))
+      .find((candidate) => !Number.isNaN(candidate.valueOf())) ?? new Date(0)
     return [{
       id: `${source.id}:${url}`,
       sourceId: source.id,
@@ -85,7 +89,7 @@ export function parseRss(xml: string, source: StoredSource): StoredArticle[] {
       title,
       summary: summary || 'No summary was provided by this RSS item.',
       url,
-      publishedAt: Number.isNaN(date.valueOf()) ? new Date(0).toISOString() : date.toISOString(),
+      publishedAt: date.toISOString(),
       category: 'Research',
       origin: 'live' as const,
     }]
