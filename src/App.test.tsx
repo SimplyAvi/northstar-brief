@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DraftSourceHealthList, pendingSourceIdsAfterSave, refreshContextAfterRepositoryReady, refreshContextAfterRepositoryUnavailable, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, repositoryStatusMessage, reselectedPublicSourceIds, resetSourceHealthToPending, sourceHealthForConfiguration, sourcePreferencesFingerprint, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
-import type { SourceHealth } from './repository'
+import { DraftSourceHealthList, pendingSourceIdsAfterSave, persistProfileChange, refreshContextAfterRepositoryReady, refreshContextAfterRepositoryUnavailable, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, repositoryStatusMessage, reselectedPublicSourceIds, resetSourceHealthToPending, sourceHealthForConfiguration, sourcePreferencesFingerprint, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
+import { defaultPreferences, PREFERENCES_KEY } from './preferences'
+import type { BriefRepository, SourceHealth } from './repository'
 
 const combinedFingerprint = sourcePreferencesFingerprint({ sources: ['Hacker News', 'arXiv'], blockedSources: [], lowPrioritySources: [] })
 const health: SourceHealth[] = [
@@ -130,6 +131,42 @@ describe('selected source status', () => {
     expect(output).not.toContain('Hacker News: Live')
     expect(reset[0]?.lastLiveAt).toBeNull()
     expect(reset[0]?.detail).toContain('Historical last-known status: Live, checked Sep 3, 2026')
+  })
+
+  it('keeps saved preferences and source health current when profile persistence fails', async () => {
+    const previous = { ...defaultPreferences, sources: ['Hacker News', 'arXiv'] }
+    const next = { ...previous, sources: ['Hacker News'], sourceConfigurationId: 'next-configuration' }
+    const savedHealth = health.map((entry) => ({ ...entry }))
+    let storedProfile = JSON.stringify(previous)
+    let healthWrites = 0
+    let persistenceWrites = 0
+    let sourceChangeCommitted = false
+    const storage = {
+      setItem: (key: string, value: string) => {
+        if (key === PREFERENCES_KEY) throw new Error('profile storage unavailable')
+        storedProfile = value
+      },
+    }
+    const repository: BriefRepository = {
+      upsertSource: () => {},
+      saveArticles: () => {},
+      listArticles: () => [],
+      countArticles: () => 0,
+      countRetainedLiveArticles: () => 0,
+      saveSourceHealth: () => { healthWrites += 1 },
+      listSourceHealth: () => savedHealth,
+      persist: async () => { persistenceWrites += 1; return true },
+    }
+
+    const result = await persistProfileChange(storage, repository, previous, next, () => { sourceChangeCommitted = true })
+
+    expect(result).toEqual({ saved: false })
+    expect(storedProfile).toBe(JSON.stringify(previous))
+    expect(savedHealth[0]?.state).toBe('live')
+    expect(savedHealth[0]?.lastLiveAt).toBe('2026-09-03T09:00:00.000Z')
+    expect(healthWrites).toBe(0)
+    expect(persistenceWrites).toBe(0)
+    expect(sourceChangeCommitted).toBe(false)
   })
 
   it('clears database-readiness feedback when the repository opens', () => {

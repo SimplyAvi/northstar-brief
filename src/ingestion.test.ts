@@ -426,36 +426,22 @@ describe('SQLite repository', () => {
     expect(reopened.recoveryNotice).toBeNull()
   })
 
-  it('removes only an exact malformed active snapshot during recovery', async () => {
+  it.each([
+    ['scalar data', 'broken'],
+    ['object data', { data: 'broken' }],
+    ['structured-clone Blob data', { generation: 4, data: new Blob(['broken']) }],
+  ])('uses honest session-only recovery for malformed active snapshot %s', async (_label, malformed) => {
     const initSqlJs = (await import('sql.js')).default
     const SQL = await initSqlJs()
-    const malformed = { generation: 4, data: 'broken', metadata: { reason: 'invalid bytes' } }
     const store = new MemorySnapshotStore(malformed)
 
     const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
     repository.saveArticles([sampleArticles[0]])
 
-    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_NOTICE)
-    expect(store.quarantined).toEqual([{ snapshot: malformed, source: 'indexeddb' }])
-    expect(await repository.persist()).toBe(true)
-    const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
-    expect(reopened.listArticles()).toEqual([sampleArticles[0]])
-  })
-
-  it('recovers a malformed active snapshot containing structured-clone Blob data', async () => {
-    const initSqlJs = (await import('sql.js')).default
-    const SQL = await initSqlJs()
-    const malformed = { generation: 4, data: new Blob(['broken']) }
-    const store = new MemorySnapshotStore(malformed)
-
-    const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
-    repository.saveArticles([sampleArticles[0]])
-
-    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_NOTICE)
-    expect(store.quarantined).toEqual([{ snapshot: malformed, source: 'indexeddb' }])
-    expect(await repository.persist()).toBe(true)
-    const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
-    expect(reopened.listArticles()).toEqual([sampleArticles[0]])
+    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_SESSION_NOTICE)
+    expect(store.quarantined).toEqual([])
+    expect(await repository.persist()).toBe(false)
+    expect(store.snapshot).toEqual(malformed)
   })
 
   it('does not let delayed quarantine delete or replace a newer snapshot', async () => {

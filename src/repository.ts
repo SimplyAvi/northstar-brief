@@ -129,12 +129,8 @@ function snapshotFingerprint(value: unknown): string {
 export function snapshotsMatch(left: unknown, right: unknown): boolean {
   const leftSnapshot = databaseSnapshot(left)
   const rightSnapshot = databaseSnapshot(right)
-  if (leftSnapshot || rightSnapshot) {
-    if (!leftSnapshot || !rightSnapshot || leftSnapshot.generation !== rightSnapshot.generation || leftSnapshot.data.byteLength !== rightSnapshot.data.byteLength) return false
-    return leftSnapshot.data.every((byte, index) => byte === rightSnapshot.data[index])
-  }
-  const leftGeneration = snapshotRecordGeneration(left)
-  return leftGeneration !== undefined && leftGeneration === snapshotRecordGeneration(right)
+  if (!leftSnapshot || !rightSnapshot || leftSnapshot.generation !== rightSnapshot.generation || leftSnapshot.data.byteLength !== rightSnapshot.data.byteLength) return false
+  return leftSnapshot.data.every((byte, index) => byte === rightSnapshot.data[index])
 }
 
 function rows<T>(database: Database, sql: string, params: (string | number)[] = []): T[] {
@@ -459,6 +455,9 @@ async function recoverUnreadableSnapshot(
   snapshot: unknown,
   source: 'indexeddb' | 'legacy-localstorage',
 ): Promise<SqliteBriefRepository> {
+  if (source === 'indexeddb' && !databaseSnapshot(snapshot)) {
+    return new SqliteBriefRepository(createDatabase(), undefined, DATABASE_RECOVERY_SESSION_NOTICE)
+  }
   if (snapshotStore) {
     try {
       await snapshotStore.quarantine(snapshot, source)

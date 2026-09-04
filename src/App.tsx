@@ -24,6 +24,7 @@ import {
   voiceNames,
   writeItem,
   type Preferences,
+  type WritableStorage,
 } from './preferences'
 
 const sources = ['Reuters', 'Financial Times', 'Hacker News', 'SEC EDGAR', 'arXiv', 'Fed releases']
@@ -188,6 +189,27 @@ async function applySourceHealthReset(repository: BriefRepository, sourceIds: st
   const changed = health.filter((entry, index) => entry !== previous[index])
   for (const entry of changed) repository.saveSourceHealth(entry)
   return { health, persisted: await repository.persist() }
+}
+
+export async function persistProfileChange(
+  storage: WritableStorage | undefined,
+  repository: BriefRepository | null,
+  previous: Preferences,
+  next: Preferences,
+  onPersisted: () => void = () => {},
+): Promise<
+  | { saved: false }
+  | { saved: true; reset: { health: SourceHealth[]; persisted: boolean } | null; pendingReset: { sourceIds: string[]; configurationFingerprint: string } | null }
+> {
+  if (!writeItem(storage, PREFERENCES_KEY, JSON.stringify(next))) return { saved: false }
+  writeItem(storage, ONBOARDED_KEY, 'true')
+  onPersisted()
+  const sourceIds = pendingSourceIdsAfterSave(previous, next)
+  const configurationFingerprint = sourcePreferencesFingerprint(next)
+  if (!repository) {
+    return { saved: true, reset: null, pendingReset: sourceIds.length ? { sourceIds, configurationFingerprint } : null }
+  }
+  return { saved: true, reset: await applySourceHealthReset(repository, sourceIds, configurationFingerprint), pendingReset: null }
 }
 
 function selectedHealth(selectedNames: string[], blockedNames: string[], lowPriorityNames: string[], health: SourceHealth[]): SourceHealth[] {
@@ -453,24 +475,27 @@ export default function App() {
   }
   const savePreferences = async () => {
     const sourceConfigurationChanged = eligibleSourceConfigurationChanged(preferences, draft)
-    if (sourceConfigurationChanged) activeRefreshController.current?.abort()
     const nextPreferences = sourceConfigurationChanged ? { ...draft, sourceConfigurationId: createSourceConfigurationId() } : draft
-    const pendingSourceIds = pendingSourceIdsAfterSave(preferences, nextPreferences)
-    const nextConfigurationFingerprint = sourcePreferencesFingerprint(nextPreferences)
     const repository = repositoryRef.current
-    if (repository) {
-      const reset = await applySourceHealthReset(repository, pendingSourceIds, nextConfigurationFingerprint)
-      setSourceHealth(reset.health)
-      setRepositoryStorageBlocked(!reset.persisted && !repository.persistenceNotice)
+    const result = await persistProfileChange(storage, repository, preferences, nextPreferences, () => {
+      if (sourceConfigurationChanged) activeRefreshController.current?.abort()
+    })
+    if (!result.saved) {
+      setProfileStorageBlocked(true)
+      setShowPreferences(false)
+      return
+    }
+    if (result.reset && repository) {
+      setSourceHealth(result.reset.health)
+      setRepositoryStorageBlocked(!result.reset.persisted && !repository.persistenceNotice)
       setRepositoryPersistenceNotice(repository.persistenceNotice ?? '')
-    } else if (sourceConfigurationChanged) {
-      pendingSourceHealthReset.current = { sourceIds: pendingSourceIds, configurationFingerprint: nextConfigurationFingerprint }
+    } else if (result.pendingReset) {
+      pendingSourceHealthReset.current = result.pendingReset
     }
     setRefreshContext((context) => refreshContextAfterSourceSave(context, preferences, nextPreferences))
     setPreferences(nextPreferences)
     setDraft(nextPreferences)
-    const persisted = writeItem(storage, PREFERENCES_KEY, JSON.stringify(nextPreferences)) && writeItem(storage, ONBOARDED_KEY, 'true')
-    setProfileStorageBlocked(!persisted)
+    setProfileStorageBlocked(false)
     setShowPreferences(false)
   }
   const openPreferences = () => setShowPreferences(true)
@@ -503,7 +528,7 @@ export default function App() {
       {repositoryRecoveryNotice && <div className="search-feedback" role="status">{repositoryRecoveryNotice}</div>}
       {repositoryPersistenceNotice && <div className="search-feedback" role="status">{repositoryPersistenceNotice}</div>}
       {repositoryNotice && <div className="search-feedback" role="status">{repositoryNotice}</div>}
-      {profileStorageBlocked && <div className="search-feedback" role="status">Profile persistence is unavailable · your preference changes apply to this session only.</div>}
+      {profileStorageBlocked && <div className="search-feedback" role="status">Profile persistence is unavailable · your changes were not saved, and the previous local profile remains active.</div>}
       <section id="brief" className="hero-grid"><div className="hero-copy"><p className="eyebrow">Morning synopsis · {preferences.analysisStyle}</p><h1>Find the signal<br /><em>before the noise.</em></h1><p className="synopsis">{personalizedSynopsis}</p><div className="listen-row"><button className="primary-button" onClick={() => speak(personalizedSynopsis)}><Icon name="volume" />Listen to quick brief</button>{speechState === 'speaking' || speechState === 'paused' ? <><button className="secondary-button compact" onClick={togglePause}>{speechState === 'paused' ? 'Resume' : 'Pause'}</button><button className="secondary-button compact" onClick={stopSpeech}><Icon name="stop" />Stop</button></> : null}<span className={`speech-status ${speechState}`}>{speechState === 'unsupported' ? 'Speech is unavailable in this browser.' : speechState === 'speaking' ? 'Now reading' : speechState === 'paused' ? 'Paused' : `${minutes} · ${preferences.voiceName} preference`}</span></div></div><div className="orb-panel" aria-label="Animated voice focal point"><div className={`orb ${speechState === 'speaking' ? 'speaking' : ''}`}><div className="orb-core"><Icon name="spark" size={28} /></div><span className="orb-ring ring-one" /><span className="orb-ring ring-two" /></div><div className="waveform" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--delay': `${i * 45}ms`, '--height': `${18 + ((i * 17) % 42)}px` } as React.CSSProperties} />)}</div><p>{speechState === 'speaking' ? 'Northstar is reading your brief' : `${preferences.voiceName} voice preference · browser synthesis`}</p></div></section>
       <section id="markets" className="dashboard-section"><SectionHeader eyebrow="Overnight pricing · local sample" title="Market pulse" action={<button className="text-button" onClick={() => speak('Market pulse. ' + marketRows.map((row) => row.announcement).join(' '))}>Read section <Icon name="volume" size={15} /></button>} /><div className="metric-grid">{marketRows.map((row) => <article key={row.label} className="metric-card" aria-label={row.announcement}><p>{row.label}</p><strong>{row.value}</strong><span className={`metric-change ${row.tone}`}><b aria-hidden="true">{row.tone === 'positive' ? '↑' : '!'}</b>{row.change} <em>{row.trend}</em></span></article>)}</div></section>
       <div className="content-grid"><section id="technology" className="content-card tech-card"><SectionHeader eyebrow={`Technology & AI · tracking ${focusTopics}`} title="What is changing" action={<button className="text-button" onClick={() => speak(technologyArticles.map((item) => item.title).join('. '))}>Read <Icon name="volume" size={15} /></button>} />{technologyArticles.map((item) => <article className="signal-item" key={item.id}><div><span className="tag">{item.category}</span><h3>{item.title}</h3><p>{item.summary}</p></div><button className="mini-read" onClick={() => speak(`${item.title}. ${item.summary}`)} aria-label={`Read ${item.title}`}><Icon name="volume" size={15} /></button><small>{item.origin === 'live' ? item.sourceName : 'Local sample · no external link'}{item.url && <a href={item.url} target="_blank" rel="noreferrer">Open source</a>}</small></article>)}</section><section id="world" className="content-card"><SectionHeader eyebrow="World events" title="The external picture" action={<span className="live-label"><i /> {worldArticles.some((item) => item.origin === 'live') ? 'Stored sources' : 'Curated sample'}</span>} />{worldArticles.map((item) => <article className="world-item" key={item.id}><span>{item.category}</span><div><h3>{item.title}</h3><p>{item.summary}</p><small className="article-source">{item.origin === 'live' ? item.sourceName : 'Local sample · no external link'}{item.url && <a href={item.url} target="_blank" rel="noreferrer">Open source</a>}</small></div></article>)}</section></div>
