@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fetchHackerNews, parseRss, refreshConfiguredSources, sampleArticles, sourceConfigurationFingerprint } from './ingestion'
-import { BRIEF_DATABASE_KEY, restoreSqliteBriefRepository, SqliteBriefRepository, type BriefRepository, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
+import { BRIEF_DATABASE_KEY, DATABASE_RECOVERY_NOTICE, DATABASE_RECOVERY_SESSION_NOTICE, MAX_STORED_LIVE_ARTICLES, restoreSqliteBriefRepository, SqliteBriefRepository, type BriefRepository, type DatabaseSnapshotStore, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
 import { safeWebUrl } from './source-url'
 
 const rssSource: StoredSource = { id: 'test-rss', name: 'Test RSS', kind: 'rss', endpoint: 'https://example.com/feed.xml' }
@@ -106,7 +106,7 @@ class RecordingRepository implements BriefRepository {
     else this.health[existing] = health
   }
   listSourceHealth() { return this.health }
-  persist() { this.persistCalls += 1; return this.persistResult }
+  async persist() { this.persistCalls += 1; return this.persistResult }
 }
 
 describe('ingestion failure handling', () => {
@@ -269,6 +269,20 @@ describe('source eligibility', () => {
 })
 
 describe('SQLite repository', () => {
+  class MemorySnapshotStore implements DatabaseSnapshotStore {
+    readonly quarantined: Array<{ snapshot: unknown; source: 'indexeddb' | 'legacy-localstorage' }> = []
+
+    constructor(public snapshot: unknown | null = null) {}
+
+    async load() { return this.snapshot }
+    async save(snapshot: Uint8Array) { this.snapshot = snapshot.slice() }
+    async quarantine(snapshot: unknown, source: 'indexeddb' | 'legacy-localstorage') {
+      this.quarantined.push({ snapshot, source })
+      if (source === 'indexeddb') this.snapshot = null
+      return `quarantine-${this.quarantined.length}`
+    }
+  }
+
   it('persists source and article records, searches them, and strips unsafe URLs before rendering', async () => {
     const initSqlJs = (await import('sql.js')).default
     const SQL = await initSqlJs()
@@ -283,23 +297,108 @@ describe('SQLite repository', () => {
     expect(repository.listArticles()).toHaveLength(2)
   })
 
-  it('recovers corrupt persisted bytes without overwriting them', async () => {
+  it('bounds live history while preserving local samples', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const repository = new SqliteBriefRepository(new SQL.Database())
+    const liveArticles = Array.from({ length: MAX_STORED_LIVE_ARTICLES + 2 }, (_, index): StoredArticle => ({
+      id: `live-${index}`,
+      sourceId: rssSource.id,
+      sourceName: rssSource.name,
+      title: `Live story ${index}`,
+      summary: 'Retained local history',
+      url: `https://example.com/${index}`,
+      publishedAt: new Date(Date.UTC(2026, 0, 1) + index * 1_000).toISOString(),
+      category: 'Technology',
+      origin: 'live',
+    }))
+
+    repository.saveArticles([sampleArticles[0], ...liveArticles])
+
+    const stored = repository.listArticles()
+    expect(stored.filter((article) => article.origin === 'live')).toHaveLength(MAX_STORED_LIVE_ARTICLES)
+    expect(stored).toContainEqual(sampleArticles[0])
+    expect(stored.some((article) => article.id === 'live-0')).toBe(false)
+    expect(stored.some((article) => article.id === `live-${MAX_STORED_LIVE_ARTICLES + 1}`)).toBe(true)
+  })
+
+  it('quarantines corrupt IndexedDB bytes and resumes durable persistence', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const corrupt = new TextEncoder().encode('not a sqlite database')
+    const store = new MemorySnapshotStore(corrupt)
+
+    const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    repository.saveArticles([sampleArticles[0]])
+
+    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_NOTICE)
+    expect(store.quarantined).toEqual([{ snapshot: corrupt, source: 'indexeddb' }])
+    expect(await repository.persist()).toBe(true)
+
+    const reopened = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    expect(reopened.listArticles()).toEqual([sampleArticles[0]])
+    expect(reopened.recoveryNotice).toBeNull()
+  })
+
+  it('leaves corrupt durable bytes untouched when quarantine fails', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const corrupt = new TextEncoder().encode('not a sqlite database')
+    let saveCalls = 0
+    const store: DatabaseSnapshotStore = {
+      load: async () => corrupt,
+      save: async () => { saveCalls += 1 },
+      quarantine: async () => { throw new Error('storage unavailable') },
+    }
+
+    const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+
+    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_SESSION_NOTICE)
+    expect(await repository.persist()).toBe(false)
+    expect(saveCalls).toBe(0)
+    expect(await store.load()).toBe(corrupt)
+  })
+
+  it('quarantines a corrupt legacy snapshot before removing it', async () => {
     const initSqlJs = (await import('sql.js')).default
     const SQL = await initSqlJs()
     const corrupt = btoa('not a sqlite database')
-    let stored = corrupt
-    let writes = 0
-    const storage = {
+    const store = new MemorySnapshotStore()
+    let stored: string | null = corrupt
+    const legacyStorage = {
       getItem: (key: string) => key === BRIEF_DATABASE_KEY ? stored : null,
-      setItem: (_key: string, value: string) => { writes += 1; stored = value },
+      removeItem: (key: string) => { if (key === BRIEF_DATABASE_KEY) stored = null },
     }
 
-    const repository = restoreSqliteBriefRepository((data) => new SQL.Database(data), storage)
+    const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store, legacyStorage)
     repository.saveArticles([sampleArticles[0]])
 
-    expect(repository.listArticles()).toHaveLength(1)
-    expect(repository.persist()).toBe(false)
-    expect(writes).toBe(0)
-    expect(stored).toBe(corrupt)
+    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_NOTICE)
+    expect(store.quarantined).toEqual([expect.objectContaining({ source: 'legacy-localstorage' })])
+    expect(stored).toBeNull()
+    expect(await repository.persist()).toBe(true)
+  })
+
+  it('migrates a valid legacy snapshot into the durable snapshot store', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const sourceStore = new MemorySnapshotStore()
+    const sourceRepository = new SqliteBriefRepository(new SQL.Database(), sourceStore)
+    sourceRepository.saveArticles([sampleArticles[0]])
+    await sourceRepository.persist()
+    let binary = ''
+    for (const byte of sourceStore.snapshot as Uint8Array) binary += String.fromCharCode(byte)
+    let legacySnapshot: string | null = btoa(binary)
+    const destinationStore = new MemorySnapshotStore()
+    const legacyStorage = {
+      getItem: (key: string) => key === BRIEF_DATABASE_KEY ? legacySnapshot : null,
+      removeItem: (key: string) => { if (key === BRIEF_DATABASE_KEY) legacySnapshot = null },
+    }
+
+    const migrated = await restoreSqliteBriefRepository((data) => new SQL.Database(data), destinationStore, legacyStorage)
+
+    expect(migrated.listArticles()).toEqual([sampleArticles[0]])
+    expect(destinationStore.snapshot).toBeInstanceOf(Uint8Array)
+    expect(legacySnapshot).toBeNull()
   })
 })

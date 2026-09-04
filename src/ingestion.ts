@@ -173,7 +173,7 @@ export async function refreshConfiguredSources(
     if (outcome.articles.length) repository.saveArticles(outcome.articles)
     repository.saveSourceHealth(outcome.health)
   }
-  return { health: staged.map((outcome) => outcome.health), persisted: repository.persist(), cancelled: false }
+  return { health: staged.map((outcome) => outcome.health), persisted: await repository.persist(), cancelled: false }
 }
 
 async function fetchRss(source: StoredSource, fetcher: Fetcher, signal?: AbortSignal): Promise<string> {

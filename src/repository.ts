@@ -3,6 +3,16 @@ import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
 import { safeWebUrl } from './source-url'
 
 export const BRIEF_DATABASE_KEY = 'northstar-brief-sqlite-v1'
+export const MAX_STORED_LIVE_ARTICLES = 500
+
+const INDEXED_DATABASE_NAME = 'northstar-brief'
+const INDEXED_DATABASE_VERSION = 1
+const SNAPSHOT_STORE_NAME = 'sqlite-snapshots'
+const ACTIVE_SNAPSHOT_KEY = 'active-v1'
+
+export const DATABASE_RECOVERY_NOTICE = 'Northstar set aside an unreadable saved database and started a fresh local history. The quarantined copy was kept for recovery.'
+export const DATABASE_RECOVERY_SESSION_NOTICE = 'Northstar could not read the saved database, so it was left untouched and a fresh session-only history was started.'
+const DATABASE_STORAGE_SESSION_NOTICE = 'Northstar could not access durable database storage. Existing saved data was left untouched, and history changes will stay in this session.'
 
 export type ArticleOrigin = 'live' | 'sample'
 export type SourceKind = 'hacker-news' | 'rss' | 'sample'
@@ -39,23 +49,24 @@ export interface SourceHealth {
 }
 
 export interface BriefRepository {
+  readonly recoveryNotice?: string | null
   upsertSource(source: StoredSource): void
   saveArticles(articles: StoredArticle[]): void
   listArticles(query?: string): StoredArticle[]
   countArticles(): number
   saveSourceHealth(health: SourceHealth): void
   listSourceHealth(): SourceHealth[]
-  persist(): boolean
+  persist(): Promise<boolean>
 }
 
-type PersistableStorage = Pick<Storage, 'getItem' | 'setItem'>
+export interface DatabaseSnapshotStore {
+  load(): Promise<unknown | null>
+  save(snapshot: Uint8Array): Promise<void>
+  quarantine(snapshot: unknown, source: 'indexeddb' | 'legacy-localstorage'): Promise<string>
+}
+
+type LegacyDatabaseStorage = Pick<Storage, 'getItem'> & Partial<Pick<Storage, 'removeItem'>>
 type DatabaseFactory = (data?: Uint8Array) => Database
-
-function encode(bytes: Uint8Array): string {
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary)
-}
 
 function decode(value: string): Uint8Array | undefined {
   try {
@@ -66,14 +77,98 @@ function decode(value: string): Uint8Array | undefined {
   }
 }
 
+function snapshotBytes(value: unknown): Uint8Array | undefined {
+  if (value instanceof Uint8Array) return value.slice()
+  if (value instanceof ArrayBuffer) return new Uint8Array(value.slice(0))
+  if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
+  return undefined
+}
+
+function snapshotFingerprint(value: unknown): string {
+  const bytes = snapshotBytes(value) ?? new TextEncoder().encode(String(value))
+  let hash = 2166136261
+  for (const byte of bytes) {
+    hash ^= byte
+    hash = Math.imul(hash, 16777619)
+  }
+  return `${bytes.byteLength}-${(hash >>> 0).toString(16)}`
+}
+
 function rows<T>(database: Database, sql: string, params: (string | number)[] = []): T[] {
   const result = database.exec(sql, params)[0]
   if (!result) return []
   return result.values.map((values) => Object.fromEntries(result.columns.map((column, index) => [column, values[index]])) as T)
 }
 
+function openIndexedDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = factory.open(INDEXED_DATABASE_NAME, INDEXED_DATABASE_VERSION)
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(SNAPSHOT_STORE_NAME)) request.result.createObjectStore(SNAPSHOT_STORE_NAME)
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB could not be opened'))
+    request.onblocked = () => reject(new Error('IndexedDB upgrade was blocked'))
+  })
+}
+
+export class IndexedDbSnapshotStore implements DatabaseSnapshotStore {
+  private readonly database: Promise<IDBDatabase>
+
+  constructor(factory: IDBFactory) {
+    this.database = openIndexedDatabase(factory)
+  }
+
+  async load(): Promise<unknown | null> {
+    const database = await this.database
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(SNAPSHOT_STORE_NAME, 'readonly')
+      const request = transaction.objectStore(SNAPSHOT_STORE_NAME).get(ACTIVE_SNAPSHOT_KEY)
+      let snapshot: unknown | null = null
+      request.onsuccess = () => { snapshot = request.result ?? null }
+      request.onerror = () => reject(request.error ?? new Error('IndexedDB snapshot could not be read'))
+      transaction.oncomplete = () => resolve(snapshot)
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB snapshot could not be read'))
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB read was aborted'))
+    })
+  }
+
+  async save(snapshot: Uint8Array): Promise<void> {
+    const database = await this.database
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(SNAPSHOT_STORE_NAME, 'readwrite')
+      transaction.objectStore(SNAPSHOT_STORE_NAME).put(snapshot.slice(), ACTIVE_SNAPSHOT_KEY)
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB snapshot could not be saved'))
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB write was aborted'))
+    })
+  }
+
+  async quarantine(snapshot: unknown, source: 'indexeddb' | 'legacy-localstorage'): Promise<string> {
+    const database = await this.database
+    const quarantinedAt = new Date().toISOString()
+    const key = `quarantine:${quarantinedAt}:${snapshotFingerprint(snapshot)}`
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(SNAPSHOT_STORE_NAME, 'readwrite')
+      const store = transaction.objectStore(SNAPSHOT_STORE_NAME)
+      store.put({ quarantinedAt, source, snapshot }, key)
+      if (source === 'indexeddb') store.delete(ACTIVE_SNAPSHOT_KEY)
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB snapshot could not be quarantined'))
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB quarantine was aborted'))
+    })
+    return key
+  }
+}
+
 export class SqliteBriefRepository implements BriefRepository {
-  constructor(private readonly database: Database, private readonly storage?: PersistableStorage) {
+  private persistenceQueue: Promise<void> = Promise.resolve()
+
+  constructor(
+    private readonly database: Database,
+    private readonly snapshotStore?: DatabaseSnapshotStore,
+    readonly recoveryNotice: string | null = null,
+  ) {
     this.database.run(`
       CREATE TABLE IF NOT EXISTS sources (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, endpoint TEXT
@@ -98,6 +193,7 @@ export class SqliteBriefRepository implements BriefRepository {
       this.database.run('ALTER TABLE source_health ADD COLUMN configuration_fingerprint TEXT')
     }
     this.database.run("UPDATE source_health SET last_live_at = checked_at WHERE state = 'live' AND last_live_at IS NULL")
+    this.enforceArticleRetention()
   }
 
   upsertSource(source: StoredSource) {
@@ -118,6 +214,18 @@ export class SqliteBriefRepository implements BriefRepository {
         [article.id, article.sourceId, article.sourceName, article.title.trim(), article.summary.trim(), url, article.publishedAt, article.category, article.origin],
       )
     }
+    this.enforceArticleRetention()
+  }
+
+  private enforceArticleRetention() {
+    this.database.run(`
+      DELETE FROM articles
+      WHERE origin = 'live' AND id NOT IN (
+        SELECT id FROM articles WHERE origin = 'live'
+        ORDER BY datetime(published_at) DESC, title ASC, id ASC
+        LIMIT ?
+      )
+    `, [MAX_STORED_LIVE_ARTICLES])
   }
 
   listArticles(query = ''): StoredArticle[] {
@@ -174,36 +282,101 @@ export class SqliteBriefRepository implements BriefRepository {
     }))
   }
 
-  persist(): boolean {
-    if (!this.storage) return false
+  persist(): Promise<boolean> {
+    const snapshotStore = this.snapshotStore
+    if (!snapshotStore) return Promise.resolve(false)
+    const snapshot = this.database.export()
+    let persisted = false
+    const write = this.persistenceQueue.then(async () => {
+      try {
+        await snapshotStore.save(snapshot)
+        persisted = true
+      } catch {
+        persisted = false
+      }
+    })
+    this.persistenceQueue = write.catch(() => undefined)
+    return write.then(() => persisted)
+  }
+}
+
+function removeLegacySnapshot(storage: LegacyDatabaseStorage | undefined) {
+  try {
+    storage?.removeItem?.(BRIEF_DATABASE_KEY)
+  } catch {
+    return
+  }
+}
+
+async function recoverUnreadableSnapshot(
+  createDatabase: DatabaseFactory,
+  snapshotStore: DatabaseSnapshotStore | undefined,
+  snapshot: unknown,
+  source: 'indexeddb' | 'legacy-localstorage',
+  legacyStorage?: LegacyDatabaseStorage,
+): Promise<SqliteBriefRepository> {
+  if (snapshotStore) {
     try {
-      this.storage.setItem(BRIEF_DATABASE_KEY, encode(this.database.export()))
-      return true
+      await snapshotStore.quarantine(snapshot, source)
+      if (source === 'legacy-localstorage') removeLegacySnapshot(legacyStorage)
+      return new SqliteBriefRepository(createDatabase(), snapshotStore, DATABASE_RECOVERY_NOTICE)
     } catch {
-      return false
+      return new SqliteBriefRepository(createDatabase(), undefined, DATABASE_RECOVERY_SESSION_NOTICE)
     }
   }
+  return new SqliteBriefRepository(createDatabase(), undefined, DATABASE_RECOVERY_SESSION_NOTICE)
 }
 
-export function restoreSqliteBriefRepository(createDatabase: DatabaseFactory, storage?: PersistableStorage): SqliteBriefRepository {
-  if (!storage) return new SqliteBriefRepository(createDatabase())
-  let encoded: string | null
-  try {
-    encoded = storage.getItem(BRIEF_DATABASE_KEY)
-  } catch {
-    return new SqliteBriefRepository(createDatabase())
+export async function restoreSqliteBriefRepository(
+  createDatabase: DatabaseFactory,
+  snapshotStore?: DatabaseSnapshotStore,
+  legacyStorage?: LegacyDatabaseStorage,
+): Promise<SqliteBriefRepository> {
+  let availableSnapshotStore = snapshotStore
+  let storageNotice: string | null = null
+  if (snapshotStore) {
+    let storedSnapshot: unknown | null
+    try {
+      storedSnapshot = await snapshotStore.load()
+    } catch {
+      storedSnapshot = null
+      availableSnapshotStore = undefined
+      storageNotice = DATABASE_STORAGE_SESSION_NOTICE
+    }
+    if (storedSnapshot !== null) {
+      const data = snapshotBytes(storedSnapshot)
+      if (!data) return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot, 'indexeddb')
+      try {
+        return new SqliteBriefRepository(createDatabase(data), snapshotStore)
+      } catch {
+        return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot, 'indexeddb')
+      }
+    }
   }
-  if (!encoded) return new SqliteBriefRepository(createDatabase(), storage)
+
+  let encoded: string | null = null
+  try {
+    encoded = legacyStorage?.getItem(BRIEF_DATABASE_KEY) ?? null
+  } catch {
+    encoded = null
+  }
+  if (!encoded) return new SqliteBriefRepository(createDatabase(), availableSnapshotStore, storageNotice)
+
   const data = decode(encoded)
-  if (!data) return new SqliteBriefRepository(createDatabase())
+  if (!data) {
+    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, new TextEncoder().encode(encoded), 'legacy-localstorage', legacyStorage)
+  }
   try {
-    return new SqliteBriefRepository(createDatabase(data), storage)
+    const repository = new SqliteBriefRepository(createDatabase(data), availableSnapshotStore, storageNotice)
+    if (availableSnapshotStore && await repository.persist()) removeLegacySnapshot(legacyStorage)
+    return repository
   } catch {
-    return new SqliteBriefRepository(createDatabase())
+    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, data, 'legacy-localstorage', legacyStorage)
   }
 }
 
-export async function openSqliteBriefRepository(storage?: PersistableStorage): Promise<SqliteBriefRepository> {
+export async function openSqliteBriefRepository(legacyStorage?: LegacyDatabaseStorage): Promise<SqliteBriefRepository> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl })
-  return restoreSqliteBriefRepository((data) => new SQL.Database(data), storage)
+  const snapshotStore = typeof indexedDB === 'undefined' ? undefined : new IndexedDbSnapshotStore(indexedDB)
+  return restoreSqliteBriefRepository((data) => new SQL.Database(data), snapshotStore, legacyStorage)
 }

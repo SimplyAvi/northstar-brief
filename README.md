@@ -415,6 +415,6 @@ GitHub projects to inspect for UI inspiration:
 
 ## Current status
 
-This repository contains a TypeScript, React, and Vite desktop MVP. It provides the responsive dark dashboard, local first-run preferences, sample-content personalization, watchlist and history views, browser SpeechSynthesis read-aloud controls, and a local SQLite article/source-status repository persisted in browser storage when available.
+This repository contains a TypeScript, React, and Vite desktop MVP. It provides the responsive dark dashboard, local first-run preferences, sample-content personalization, watchlist and history views, browser SpeechSynthesis read-aloud controls, and a local SQLite article/source-status repository persisted in IndexedDB when available. Live article history retains the newest 500 records, canonical local samples remain available, and legacy localStorage database snapshots migrate automatically.
 
 The Refresh latest action can use the free public Hacker News API and arXiv through the local RSS bridge when those sources are selected. Fetched articles are stored locally, searchable, and shown with their real source links. The app remains useful with no network or secrets: bundled samples have no external links, and failed live sources are explicitly marked as sample fallback in both the dashboard and Preferences. GDELT, other source adapters, generated answers, model calls, accounts, calendar, email, and background jobs are not connected yet.
