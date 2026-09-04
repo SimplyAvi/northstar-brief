@@ -11,10 +11,12 @@ export type VoiceName = (typeof voiceNames)[number]
 export type Topic = (typeof topics)[number]
 
 export interface Preferences {
+  sourceConfigurationId: string
   interests: Topic[]
   customInterests: string[]
   sources: string[]
   blockedSources: string[]
+  lowPrioritySources: string[]
   tickers: string[]
   indicators: string[]
   policyCategories: string[]
@@ -34,10 +36,12 @@ export const MONTHLY_BUDGET_MIN = 0
 export const MONTHLY_BUDGET_MAX = 20
 
 export const defaultPreferences: Preferences = {
+  sourceConfigurationId: 'initial-source-configuration-v1',
   interests: ['AI infrastructure', 'Markets', 'US policy'],
   customInterests: [],
   sources: ['Reuters', 'Financial Times', 'Hacker News'],
   blockedSources: [],
+  lowPrioritySources: [],
   tickers: ['NVDA', 'MSFT', 'SPY'],
   indicators: ['S&P 500', '10Y Treasury', 'VIX', 'Oil'],
   policyCategories: ['AI regulation', 'Trade & tariffs'],
@@ -102,16 +106,28 @@ function budget(value: unknown, fallback: number): number {
   return Math.min(MONTHLY_BUDGET_MAX, Math.max(MONTHLY_BUDGET_MIN, value))
 }
 
+function sourceConfigurationId(value: unknown): string {
+  if (typeof value !== 'string') return defaultPreferences.sourceConfigurationId
+  const normalized = value.trim()
+  return /^[a-zA-Z0-9-]{1,100}$/.test(normalized) ? normalized : defaultPreferences.sourceConfigurationId
+}
+
+export function createSourceConfigurationId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+}
+
 export function normalizePreferences(value: unknown): Preferences {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return defaultPreferences
   const record = value as Record<string, unknown>
   const storedInterests = stringList(record.interests, defaultPreferences.interests)
   const storedCustomInterests = stringList(record.customInterests, defaultPreferences.customInterests)
   return {
+    sourceConfigurationId: sourceConfigurationId(record.sourceConfigurationId),
     interests: [...new Set(storedInterests.map(matchTopic).filter((topic): topic is Topic => Boolean(topic)))],
     customInterests: [...new Set([...storedInterests.filter((item) => !matchTopic(item)), ...storedCustomInterests])],
     sources: stringList(record.sources, defaultPreferences.sources),
     blockedSources: stringList(record.blockedSources, defaultPreferences.blockedSources),
+    lowPrioritySources: stringList(record.lowPrioritySources, defaultPreferences.lowPrioritySources),
     tickers: stringList(record.tickers, defaultPreferences.tickers),
     indicators: stringList(record.indicators, defaultPreferences.indicators),
     policyCategories: stringList(record.policyCategories, defaultPreferences.policyCategories),
@@ -164,9 +180,21 @@ export function loadPreferences(storage: ReadableStorage | undefined): Preferenc
   }
 }
 
-export function refreshStatus(cadence: UpdateCadence, lastUpdated: Date): string {
-  const updated = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(lastUpdated)
-  if (cadence === 'Manual only') return `Manual refresh only · local brief updated ${updated}`
-  if (cadence === 'Morning only') return `Morning schedule selected · background run not connected · updated ${updated}`
-  return `Hourly check selected · prototype has no background job · updated ${updated}`
+function refreshDate(value: Date): string {
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(value)
+}
+
+export function refreshStatus(cadence: UpdateCadence, lastLiveUpdated: Date | null): string {
+  const updated = lastLiveUpdated ? `last successful live update ${refreshDate(lastLiveUpdated)}` : 'no successful live refresh yet'
+  if (cadence === 'Manual only') return `Manual refresh only · ${updated}`
+  if (cadence === 'Morning only') return `Morning schedule selected · background run not connected · ${updated}`
+  return `Hourly check selected · prototype has no background job · ${updated}`
+}
+
+export function fallbackAttemptStatus(lastAttempt: Date | null, lastLiveUpdated: Date | null, hasSavedLiveHistory: boolean): string | null {
+  if (!lastAttempt || (lastLiveUpdated && lastAttempt <= lastLiveUpdated)) return null
+  const history = hasSavedLiveHistory
+    ? 'saved live history was kept where available.'
+    : 'no saved live history is currently retained, so local demo samples remain in view.'
+  return `Last refresh attempt ${refreshDate(lastAttempt)} used local sample fallback; ${history}`
 }

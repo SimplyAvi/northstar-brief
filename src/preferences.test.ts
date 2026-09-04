@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   browserStorage,
   defaultPreferences,
+  fallbackAttemptStatus,
   loadPreferences,
   MONTHLY_BUDGET_MAX,
   MONTHLY_BUDGET_MIN,
@@ -50,6 +51,17 @@ describe('preferences helpers', () => {
     expect(refreshStatus('Morning + hourly check', new Date('2026-09-03T09:05:00'))).toContain('prototype has no background job')
   })
 
+  it('reports live-update and fallback-attempt times separately', () => {
+    const live = new Date('2026-09-02T09:05:00')
+    const fallback = new Date('2026-09-03T10:10:00')
+    expect(refreshStatus('Manual only', live)).toContain('last successful live update Sep 2')
+    expect(refreshStatus('Manual only', null)).toContain('no successful live refresh yet')
+    expect(fallbackAttemptStatus(fallback, live, true)).toContain('saved live history was kept where available')
+    expect(fallbackAttemptStatus(fallback, null, false)).toContain('no saved live history is currently retained')
+    expect(fallbackAttemptStatus(fallback, null, false)).not.toContain('saved live history was kept')
+    expect(fallbackAttemptStatus(live, live, true)).toBeNull()
+  })
+
   it('reports each cadence distinctly and never leaves the cadence unlabelled', () => {
     const at = new Date('2026-09-03T09:05:00')
     const messages = updateCadences.map((cadence) => refreshStatus(cadence, at))
@@ -67,8 +79,9 @@ describe('normalizePreferences', () => {
   })
 
   it('repairs list fields that are not arrays of strings', () => {
-    const loaded = loadPreferences(stored({ ...defaultPreferences, blockedSources: null, tickers: [1, 'NVDA', null, ' MSFT '], interests: 'Markets' }))
+    const loaded = loadPreferences(stored({ ...defaultPreferences, blockedSources: null, lowPrioritySources: 'Blog', tickers: [1, 'NVDA', null, ' MSFT '], interests: 'Markets' }))
     expect(loaded.blockedSources).toEqual([])
+    expect(loaded.lowPrioritySources).toEqual([])
     expect(loaded.tickers).toEqual(['NVDA', 'MSFT'])
     expect(loaded.interests).toEqual(defaultPreferences.interests)
     expect(() => loaded.blockedSources.join(', ')).not.toThrow()
@@ -117,8 +130,10 @@ describe('normalizePreferences', () => {
   it('round-trips a fully valid saved profile', () => {
     const saved: Preferences = {
       ...defaultPreferences,
+      sourceConfigurationId: 'persisted-source-configuration',
       interests: ['Energy'],
       blockedSources: ['Tabloid'],
+      lowPrioritySources: ['Blog'],
       tickers: ['AMD'],
       analysisStyle: 'Contrarian',
       briefingLength: 'Quick',
