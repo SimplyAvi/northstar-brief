@@ -488,9 +488,9 @@ export class SqliteBriefRepository implements BriefRepository {
   }
 }
 
-function removeLegacySnapshot(storage: LegacyDatabaseStorage | undefined) {
+function removeLegacySnapshot(storage: LegacyDatabaseStorage | undefined, expectedSnapshot: string) {
   try {
-    storage?.removeItem?.(BRIEF_DATABASE_KEY)
+    if (storage?.getItem(BRIEF_DATABASE_KEY) === expectedSnapshot) storage.removeItem?.(BRIEF_DATABASE_KEY)
   } catch {
     return
   }
@@ -502,11 +502,12 @@ async function recoverUnreadableSnapshot(
   snapshot: unknown,
   source: 'indexeddb' | 'legacy-localstorage',
   legacyStorage?: LegacyDatabaseStorage,
+  expectedLegacySnapshot?: string,
 ): Promise<SqliteBriefRepository> {
   if (snapshotStore) {
     try {
       await snapshotStore.quarantine(snapshot, source)
-      if (source === 'legacy-localstorage') removeLegacySnapshot(legacyStorage)
+      if (source === 'legacy-localstorage' && expectedLegacySnapshot !== undefined) removeLegacySnapshot(legacyStorage, expectedLegacySnapshot)
       return new SqliteBriefRepository(createDatabase(), snapshotStore, DATABASE_RECOVERY_NOTICE)
     } catch {
       return new SqliteBriefRepository(createDatabase(), undefined, DATABASE_RECOVERY_SESSION_NOTICE)
@@ -552,14 +553,14 @@ export async function restoreSqliteBriefRepository(
 
   const data = decode(encoded)
   if (!data) {
-    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, new TextEncoder().encode(encoded), 'legacy-localstorage', legacyStorage)
+    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, new TextEncoder().encode(encoded), 'legacy-localstorage', legacyStorage, encoded)
   }
   try {
     const repository = new SqliteBriefRepository(createDatabase(data), availableSnapshotStore, storageNotice, null, true)
-    if (availableSnapshotStore && await repository.persist()) removeLegacySnapshot(legacyStorage)
+    if (availableSnapshotStore && await repository.persist()) removeLegacySnapshot(legacyStorage, encoded)
     return repository
   } catch {
-    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, data, 'legacy-localstorage', legacyStorage)
+    return recoverUnreadableSnapshot(createDatabase, availableSnapshotStore, data, 'legacy-localstorage', legacyStorage, encoded)
   }
 }
 

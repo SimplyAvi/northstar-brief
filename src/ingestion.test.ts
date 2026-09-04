@@ -292,11 +292,12 @@ describe('SQLite repository', () => {
     readonly quarantined: Array<{ snapshot: unknown; source: 'indexeddb' | 'legacy-localstorage' }> = []
     saveCalls = 0
 
-    constructor(public snapshot: unknown | null = null, private readonly beforeQuarantine?: () => void) {}
+    constructor(public snapshot: unknown | null = null, private readonly beforeQuarantine?: () => void, private readonly beforeSave?: () => void) {}
 
     async load() { return this.snapshot === null ? null : structuredClone(this.snapshot) }
     async save(snapshot: Uint8Array, expectedGeneration: number | null): Promise<DatabaseSnapshotSaveResult> {
       this.saveCalls += 1
+      this.beforeSave?.()
       const currentGeneration = this.snapshot instanceof Uint8Array
         ? 0
         : this.snapshot && typeof this.snapshot === 'object' && Number.isSafeInteger((this.snapshot as DatabaseSnapshotRecord).generation)
@@ -500,6 +501,25 @@ describe('SQLite repository', () => {
     expect(await repository.persist()).toBe(true)
   })
 
+  it('preserves a newer legacy snapshot written during corrupt snapshot quarantine', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const corrupt = btoa('not a sqlite database')
+    const newerSnapshot = btoa('newer legacy snapshot')
+    let stored: string | null = corrupt
+    const store = new MemorySnapshotStore(null, () => { stored = newerSnapshot })
+    const legacyStorage = {
+      getItem: (key: string) => key === BRIEF_DATABASE_KEY ? stored : null,
+      removeItem: (key: string) => { if (key === BRIEF_DATABASE_KEY) stored = null },
+    }
+
+    const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store, legacyStorage)
+
+    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_NOTICE)
+    expect(store.quarantined).toEqual([expect.objectContaining({ source: 'legacy-localstorage' })])
+    expect(stored).toBe(newerSnapshot)
+  })
+
   it('migrates a valid legacy snapshot into the durable snapshot store', async () => {
     const initSqlJs = (await import('sql.js')).default
     const SQL = await initSqlJs()
@@ -521,6 +541,30 @@ describe('SQLite repository', () => {
     expect(migrated.listArticles()).toEqual([sampleArticles[0]])
     expect((destinationStore.snapshot as DatabaseSnapshotRecord).data).toBeInstanceOf(Uint8Array)
     expect(legacySnapshot).toBeNull()
+  })
+
+  it('preserves a newer legacy snapshot written during migration', async () => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const sourceStore = new MemorySnapshotStore()
+    const sourceRepository = new SqliteBriefRepository(new SQL.Database(), sourceStore)
+    sourceRepository.saveArticles([sampleArticles[0]])
+    await sourceRepository.persist()
+    let binary = ''
+    for (const byte of (sourceStore.snapshot as DatabaseSnapshotRecord).data) binary += String.fromCharCode(byte)
+    let legacySnapshot: string | null = btoa(binary)
+    const newerSnapshot = btoa('newer legacy snapshot')
+    const destinationStore = new MemorySnapshotStore(null, undefined, () => { legacySnapshot = newerSnapshot })
+    const legacyStorage = {
+      getItem: (key: string) => key === BRIEF_DATABASE_KEY ? legacySnapshot : null,
+      removeItem: (key: string) => { if (key === BRIEF_DATABASE_KEY) legacySnapshot = null },
+    }
+
+    const migrated = await restoreSqliteBriefRepository((data) => new SQL.Database(data), destinationStore, legacyStorage)
+
+    expect(migrated.listArticles()).toEqual([sampleArticles[0]])
+    expect((destinationStore.snapshot as DatabaseSnapshotRecord).data).toBeInstanceOf(Uint8Array)
+    expect(legacySnapshot).toBe(newerSnapshot)
   })
 
   it('detects a newer tab snapshot without overwriting it', async () => {

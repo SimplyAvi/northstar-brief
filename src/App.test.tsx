@@ -51,6 +51,27 @@ describe('selected source status', () => {
     expect(health[1]?.detail).toBe('Local demo samples remain available.')
   })
 
+  it('previews every saved-configuration change with the same pending state as Save', () => {
+    const saved = { sources: ['Hacker News', 'arXiv'], blockedSources: [], lowPrioritySources: [] }
+    const deselectedDraft = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [] }
+    const reprioritizedDraft = { ...saved, lowPrioritySources: ['Hacker News'] }
+    const deselectedOutput = renderToStaticMarkup(<DraftSourceHealthList saved={saved} draft={deselectedDraft} health={health} />)
+    const reprioritizedOutput = renderToStaticMarkup(<DraftSourceHealthList saved={saved} draft={reprioritizedDraft} health={health} />)
+
+    expect(deselectedOutput).toContain('Hacker News')
+    expect(deselectedOutput).toContain('Refresh pending')
+    expect(deselectedOutput).toContain('Historical last-known status: Live, checked Sep 3, 2026')
+    expect(deselectedOutput).not.toContain('>Live</span>')
+    expect(reprioritizedOutput).toContain('Hacker News')
+    expect(reprioritizedOutput).toContain('arXiv')
+    expect(reprioritizedOutput).toContain('Historical last-known status: Live, checked Sep 3, 2026')
+    expect(reprioritizedOutput).toContain('Historical last-known status: Sample fallback, checked Sep 3, 2026')
+    expect(reprioritizedOutput).not.toContain('>Live</span>')
+    expect(reprioritizedOutput).not.toContain('>Sample fallback</span>')
+    expect(health[0]?.state).toBe('live')
+    expect(health[1]?.state).toBe('fallback')
+  })
+
   it('separates configured status from preferences without an adapter', () => {
     const output = renderToStaticMarkup(<SourceHealthList selectedSources={['Reuters', 'Hacker News']} health={health} />)
     expect(output).toContain('Hacker News')

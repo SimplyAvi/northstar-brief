@@ -219,7 +219,7 @@ export function SourceHealthList({ selectedSources, blockedSources = [], lowPrio
 }
 
 export function DraftSourceHealthList({ saved, draft, health }: { saved: SourcePreferences; draft: SourcePreferences; health: SourceHealth[] }) {
-  const previewHealth = resetSourceHealthToPending(health, reselectedPublicSourceIds(saved, draft), sourcePreferencesFingerprint(draft))
+  const previewHealth = resetSourceHealthToPending(health, pendingSourceIdsAfterSave(saved, draft), sourcePreferencesFingerprint(draft))
   return <SourceHealthList selectedSources={draft.sources} blockedSources={draft.blockedSources} lowPrioritySources={draft.lowPrioritySources} health={previewHealth} />
 }
 
