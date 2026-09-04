@@ -65,7 +65,7 @@ export interface BriefRepository {
 }
 
 export interface DatabaseSnapshotStore {
-  load(): Promise<unknown | null>
+  load(): Promise<DatabaseSnapshotLoadResult>
   save(snapshot: Uint8Array, expectedGeneration: number | null): Promise<DatabaseSnapshotSaveResult>
   quarantine(snapshot: unknown, source: 'indexeddb' | 'legacy-localstorage'): Promise<string>
 }
@@ -78,6 +78,10 @@ export interface DatabaseSnapshotRecord {
 export type DatabaseSnapshotSaveResult =
   | { status: 'saved'; generation: number }
   | { status: 'conflict'; generation: number | null }
+
+export type DatabaseSnapshotLoadResult =
+  | { status: 'missing' }
+  | { status: 'found'; snapshot: unknown }
 
 type LegacyDatabaseStorage = Pick<Storage, 'getItem'>
 type DatabaseFactory = (data?: Uint8Array) => Database
@@ -158,15 +162,20 @@ export class IndexedDbSnapshotStore implements DatabaseSnapshotStore {
     this.database = openIndexedDatabase(factory)
   }
 
-  async load(): Promise<unknown | null> {
+  async load(): Promise<DatabaseSnapshotLoadResult> {
     const database = await this.database
     return new Promise((resolve, reject) => {
       const transaction = database.transaction(SNAPSHOT_STORE_NAME, 'readonly')
-      const request = transaction.objectStore(SNAPSHOT_STORE_NAME).get(ACTIVE_SNAPSHOT_KEY)
-      let snapshot: unknown | null = null
-      request.onsuccess = () => { snapshot = request.result ?? null }
-      request.onerror = () => reject(request.error ?? new Error('IndexedDB snapshot could not be read'))
-      transaction.oncomplete = () => resolve(snapshot)
+      const store = transaction.objectStore(SNAPSHOT_STORE_NAME)
+      const countRequest = store.count(ACTIVE_SNAPSHOT_KEY)
+      const snapshotRequest = store.get(ACTIVE_SNAPSHOT_KEY)
+      let found = false
+      let snapshot: unknown
+      countRequest.onsuccess = () => { found = countRequest.result > 0 }
+      snapshotRequest.onsuccess = () => { snapshot = snapshotRequest.result }
+      countRequest.onerror = () => reject(countRequest.error ?? new Error('IndexedDB snapshot presence could not be read'))
+      snapshotRequest.onerror = () => reject(snapshotRequest.error ?? new Error('IndexedDB snapshot could not be read'))
+      transaction.oncomplete = () => resolve(found ? { status: 'found', snapshot } : { status: 'missing' })
       transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB snapshot could not be read'))
       transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB read was aborted'))
     })
@@ -177,11 +186,12 @@ export class IndexedDbSnapshotStore implements DatabaseSnapshotStore {
     return new Promise((resolve, reject) => {
       const transaction = database.transaction(SNAPSHOT_STORE_NAME, 'readwrite')
       const store = transaction.objectStore(SNAPSHOT_STORE_NAME)
-      const request = store.get(ACTIVE_SNAPSHOT_KEY)
+      const countRequest = store.count(ACTIVE_SNAPSHOT_KEY)
+      const snapshotRequest = store.get(ACTIVE_SNAPSHOT_KEY)
       let result: DatabaseSnapshotSaveResult = { status: 'conflict', generation: null }
-      request.onsuccess = () => {
-        const hasCurrentSnapshot = request.result != null
-        const current = hasCurrentSnapshot ? databaseSnapshot(request.result) : null
+      snapshotRequest.onsuccess = () => {
+        const hasCurrentSnapshot = countRequest.result > 0
+        const current = hasCurrentSnapshot ? databaseSnapshot(snapshotRequest.result) : null
         const currentGeneration = current?.generation ?? null
         if ((hasCurrentSnapshot && !current) || currentGeneration !== expectedGeneration) {
           result = { status: 'conflict', generation: currentGeneration }
@@ -191,7 +201,8 @@ export class IndexedDbSnapshotStore implements DatabaseSnapshotStore {
         store.put({ generation, data: snapshot.slice() } satisfies DatabaseSnapshotRecord, ACTIVE_SNAPSHOT_KEY)
         result = { status: 'saved', generation }
       }
-      request.onerror = () => reject(request.error ?? new Error('IndexedDB snapshot generation could not be read'))
+      countRequest.onerror = () => reject(countRequest.error ?? new Error('IndexedDB snapshot presence could not be read'))
+      snapshotRequest.onerror = () => reject(snapshotRequest.error ?? new Error('IndexedDB snapshot generation could not be read'))
       transaction.oncomplete = () => resolve(result)
       transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB snapshot could not be saved'))
       transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB write was aborted'))
@@ -481,21 +492,21 @@ export async function restoreSqliteBriefRepository(
   let availableSnapshotStore = snapshotStore
   let storageNotice: string | null = null
   if (snapshotStore) {
-    let storedSnapshot: unknown | null
+    let storedSnapshot: DatabaseSnapshotLoadResult
     try {
       storedSnapshot = await snapshotStore.load()
     } catch {
-      storedSnapshot = null
+      storedSnapshot = { status: 'missing' }
       availableSnapshotStore = undefined
       storageNotice = DATABASE_STORAGE_SESSION_NOTICE
     }
-    if (storedSnapshot !== null) {
-      const snapshot = databaseSnapshot(storedSnapshot)
-      if (!snapshot) return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot, 'indexeddb')
+    if (storedSnapshot.status === 'found') {
+      const snapshot = databaseSnapshot(storedSnapshot.snapshot)
+      if (!snapshot) return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot.snapshot, 'indexeddb')
       try {
         return new SqliteBriefRepository(createDatabase(snapshot.data), snapshotStore, null, snapshot.generation)
       } catch {
-        return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot, 'indexeddb')
+        return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot.snapshot, 'indexeddb')
       }
     }
   }

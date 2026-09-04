@@ -358,8 +358,13 @@ export function refreshResultMessage(health: SourceHealth[]): string {
       ? 'Articles were refreshed in local history.'
       : `Articles were refreshed in local history for ${retainedLiveNames.join(', ')}.`)
   }
-  if (unretainedLiveNames.length) parts.push(`Reached ${unretainedLiveNames.join(', ')} successfully, but nothing new was retained under current retention settings; local history is unchanged for ${unretainedLiveNames.join(', ')}.`)
+  if (unretainedLiveNames.length) parts.push(`Reached ${unretainedLiveNames.join(', ')} successfully. Zero items were retained under current settings or retention, so ${unretainedLiveNames.join(', ')} contributed no newly retained items.`)
   return parts.join(' ')
+}
+
+export function initializeRepositoryOnce(reference: { current: Promise<BriefRepository> | null }, initialize: () => Promise<BriefRepository>): Promise<BriefRepository> {
+  reference.current ??= initialize()
+  return reference.current
 }
 
 export default function App() {
@@ -382,6 +387,7 @@ export default function App() {
   const searchRef = useRef<HTMLInputElement>(null)
   const activeUtterance = useRef<SpeechSynthesisUtterance | null>(null)
   const repositoryRef = useRef<BriefRepository | null>(null)
+  const repositoryInitialization = useRef<Promise<BriefRepository> | null>(null)
   const pendingSourceHealthReset = useRef<{ sourceIds: string[]; configurationFingerprint: string } | null>(null)
   const activeRefreshController = useRef<AbortController | null>(null)
 
@@ -398,7 +404,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-    void openSqliteBriefRepository(storage).then(async (repository) => {
+    void initializeRepositoryOnce(repositoryInitialization, () => openSqliteBriefRepository(storage)).then(async (repository) => {
       if (!active) return
       repositoryRef.current = repository
       if (!repository.countArticles()) {

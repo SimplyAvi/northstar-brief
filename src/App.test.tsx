@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DraftSourceHealthList, pendingSourceIdsAfterSave, persistProfileChange, refreshContextAfterRepositoryReady, refreshContextAfterRepositoryUnavailable, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, repositoryStatusMessage, reselectedPublicSourceIds, resetSourceHealthToPending, sourceHealthForConfiguration, sourcePreferencesFingerprint, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
+import { DraftSourceHealthList, initializeRepositoryOnce, pendingSourceIdsAfterSave, persistProfileChange, refreshContextAfterRepositoryReady, refreshContextAfterRepositoryUnavailable, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, repositoryStatusMessage, reselectedPublicSourceIds, resetSourceHealthToPending, sourceHealthForConfiguration, sourcePreferencesFingerprint, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
 import { defaultPreferences, PREFERENCES_KEY } from './preferences'
 import type { BriefRepository, SourceHealth } from './repository'
 
@@ -212,6 +212,20 @@ describe('selected source status', () => {
     expect(context.feedback?.kind).toBe('repository-unavailable')
   })
 
+  it('reuses repository initialization across repeated effect setup', async () => {
+    const reference: { current: Promise<BriefRepository> | null } = { current: null }
+    const repository = {} as BriefRepository
+    let initializationCount = 0
+    const initialize = async () => { initializationCount += 1; return repository }
+
+    const first = initializeRepositoryOnce(reference, initialize)
+    const second = initializeRepositoryOnce(reference, initialize)
+
+    expect(first).toBe(second)
+    expect(await second).toBe(repository)
+    expect(initializationCount).toBe(1)
+  })
+
   it('describes repeated live refreshes without claiming new insertions', () => {
     expect(refreshResultMessage([health[0]])).toContain('Articles were refreshed in local history')
     expect(refreshResultMessage([health[0]])).not.toContain('New articles')
@@ -222,8 +236,9 @@ describe('selected source status', () => {
     const message = refreshResultMessage([zeroRetained])
 
     expect(message).toContain('Reached Hacker News successfully')
-    expect(message).toContain('nothing new was retained under current retention settings')
-    expect(message).toContain('local history is unchanged for Hacker News')
+    expect(message).toContain('Zero items were retained under current settings or retention')
+    expect(message).toContain('Hacker News contributed no newly retained items')
+    expect(message).not.toContain('local history is unchanged')
     expect(message).not.toContain('Articles were refreshed in local history')
     expect(message).not.toContain('Sample fallback')
   })
@@ -234,8 +249,8 @@ describe('selected source status', () => {
     const message = refreshResultMessage([retained, zeroRetained])
 
     expect(message).toContain('Articles were refreshed in local history for arXiv')
-    expect(message).toContain('local history is unchanged for Hacker News')
-    expect(message).not.toContain('local history is unchanged.')
+    expect(message).toContain('Hacker News contributed no newly retained items')
+    expect(message).not.toContain('local history is unchanged')
   })
 
   it('uses sample-only aggregate copy when no prior live history exists', () => {

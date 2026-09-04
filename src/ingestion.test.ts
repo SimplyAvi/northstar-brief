@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fetchHackerNews, parseRss, refreshConfiguredSources, sampleArticles, sourceConfigurationFingerprint } from './ingestion'
-import { BRIEF_DATABASE_KEY, DATABASE_CONFLICT_NOTICE, DATABASE_RECOVERY_NOTICE, DATABASE_RECOVERY_SESSION_NOTICE, MAX_STORED_LIVE_ARTICLES, restoreSqliteBriefRepository, snapshotsMatch, SqliteBriefRepository, type BriefRepository, type DatabaseSnapshotRecord, type DatabaseSnapshotSaveResult, type DatabaseSnapshotStore, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
+import { BRIEF_DATABASE_KEY, DATABASE_CONFLICT_NOTICE, DATABASE_RECOVERY_NOTICE, DATABASE_RECOVERY_SESSION_NOTICE, MAX_STORED_LIVE_ARTICLES, restoreSqliteBriefRepository, snapshotsMatch, SqliteBriefRepository, type BriefRepository, type DatabaseSnapshotLoadResult, type DatabaseSnapshotRecord, type DatabaseSnapshotSaveResult, type DatabaseSnapshotStore, type SourceHealth, type StoredArticle, type StoredSource } from './repository'
 import { safeWebUrl } from './source-url'
 
 const rssSource: StoredSource = { id: 'test-rss', name: 'Test RSS', kind: 'rss', endpoint: 'https://example.com/feed.xml' }
@@ -288,22 +288,29 @@ describe('source eligibility', () => {
 })
 
 describe('SQLite repository', () => {
+  const missingSnapshot = Symbol('missing snapshot')
+
   class MemorySnapshotStore implements DatabaseSnapshotStore {
     readonly quarantined: Array<{ snapshot: unknown; source: 'indexeddb' | 'legacy-localstorage' }> = []
     saveCalls = 0
 
-    constructor(public snapshot: unknown | null = null, private readonly beforeQuarantine?: () => void, private readonly beforeSave?: () => void) {}
+    constructor(public snapshot: unknown | typeof missingSnapshot = missingSnapshot, private readonly beforeQuarantine?: () => void, private readonly beforeSave?: () => void) {}
 
-    async load() { return this.snapshot === null ? null : structuredClone(this.snapshot) }
+    async load(): Promise<DatabaseSnapshotLoadResult> {
+      return this.snapshot === missingSnapshot
+        ? { status: 'missing' }
+        : { status: 'found', snapshot: structuredClone(this.snapshot) }
+    }
     async save(snapshot: Uint8Array, expectedGeneration: number | null): Promise<DatabaseSnapshotSaveResult> {
       this.saveCalls += 1
       this.beforeSave?.()
+      const hasCurrentSnapshot = this.snapshot !== missingSnapshot
       const currentGeneration = this.snapshot instanceof Uint8Array
         ? 0
-        : this.snapshot && typeof this.snapshot === 'object' && Number.isSafeInteger((this.snapshot as DatabaseSnapshotRecord).generation)
+        : this.snapshot && typeof this.snapshot === 'object' && Number.isSafeInteger((this.snapshot as DatabaseSnapshotRecord).generation) && (this.snapshot as DatabaseSnapshotRecord).data instanceof Uint8Array
           ? (this.snapshot as DatabaseSnapshotRecord).generation
           : null
-      if (currentGeneration !== expectedGeneration) return { status: 'conflict', generation: currentGeneration }
+      if ((hasCurrentSnapshot && currentGeneration === null) || currentGeneration !== expectedGeneration) return { status: 'conflict', generation: currentGeneration }
       const generation = (currentGeneration ?? 0) + 1
       this.snapshot = { generation, data: snapshot.slice() } satisfies DatabaseSnapshotRecord
       return { status: 'saved', generation }
@@ -311,7 +318,7 @@ describe('SQLite repository', () => {
     async quarantine(snapshot: unknown, source: 'indexeddb' | 'legacy-localstorage') {
       this.quarantined.push({ snapshot, source })
       this.beforeQuarantine?.()
-      if (source === 'indexeddb' && snapshotsMatch(this.snapshot, snapshot)) this.snapshot = null
+      if (source === 'indexeddb' && snapshotsMatch(this.snapshot, snapshot)) this.snapshot = missingSnapshot
       return `quarantine-${this.quarantined.length}`
     }
   }
@@ -444,6 +451,24 @@ describe('SQLite repository', () => {
     expect(store.snapshot).toEqual(malformed)
   })
 
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+  ])('treats a present %s IndexedDB value as malformed', async (_label, malformed) => {
+    const initSqlJs = (await import('sql.js')).default
+    const SQL = await initSqlJs()
+    const store = new MemorySnapshotStore()
+    store.snapshot = malformed
+
+    const repository = await restoreSqliteBriefRepository((data) => new SQL.Database(data), store)
+    repository.saveArticles([sampleArticles[0]])
+
+    expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_SESSION_NOTICE)
+    expect(store.quarantined).toEqual([])
+    expect(await repository.persist()).toBe(false)
+    expect(store.snapshot).toBe(malformed)
+  })
+
   it('does not let delayed quarantine delete or replace a newer snapshot', async () => {
     const initSqlJs = (await import('sql.js')).default
     const SQL = await initSqlJs()
@@ -470,7 +495,7 @@ describe('SQLite repository', () => {
     const corrupt = new TextEncoder().encode('not a sqlite database')
     let saveCalls = 0
     const store: DatabaseSnapshotStore = {
-      load: async () => corrupt,
+      load: async () => ({ status: 'found', snapshot: corrupt }),
       save: async () => { saveCalls += 1; return { status: 'saved', generation: 1 } },
       quarantine: async () => { throw new Error('storage unavailable') },
     }
@@ -480,7 +505,7 @@ describe('SQLite repository', () => {
     expect(repository.recoveryNotice).toBe(DATABASE_RECOVERY_SESSION_NOTICE)
     expect(await repository.persist()).toBe(false)
     expect(saveCalls).toBe(0)
-    expect(await store.load()).toBe(corrupt)
+    expect(await store.load()).toEqual({ status: 'found', snapshot: corrupt })
   })
 
   it('quarantines a corrupt legacy snapshot while preserving the original copy', async () => {
@@ -511,7 +536,7 @@ describe('SQLite repository', () => {
     const corrupt = btoa('not a sqlite database')
     const newerSnapshot = btoa('newer legacy snapshot')
     let stored: string | null = corrupt
-    const store = new MemorySnapshotStore(null, () => { stored = newerSnapshot })
+    const store = new MemorySnapshotStore(missingSnapshot, () => { stored = newerSnapshot })
     const legacyStorage = {
       getItem: (key: string) => key === BRIEF_DATABASE_KEY ? stored : null,
       removeItem: (key: string) => { if (key === BRIEF_DATABASE_KEY) stored = null },
@@ -559,7 +584,7 @@ describe('SQLite repository', () => {
     for (const byte of (sourceStore.snapshot as DatabaseSnapshotRecord).data) binary += String.fromCharCode(byte)
     let legacySnapshot: string | null = btoa(binary)
     const newerSnapshot = btoa('newer legacy snapshot')
-    const destinationStore = new MemorySnapshotStore(null, undefined, () => { legacySnapshot = newerSnapshot })
+    const destinationStore = new MemorySnapshotStore(missingSnapshot, undefined, () => { legacySnapshot = newerSnapshot })
     const legacyStorage = {
       getItem: (key: string) => key === BRIEF_DATABASE_KEY ? legacySnapshot : null,
       removeItem: (key: string) => { if (key === BRIEF_DATABASE_KEY) legacySnapshot = null },
