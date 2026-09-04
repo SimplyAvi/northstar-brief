@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DraftSourceHealthList, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, reselectedPublicSourceIds, resetReselectedSourceHealth, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
+import { DraftSourceHealthList, pendingSourceIdsAfterSave, refreshContextAfterRepositoryReady, refreshContextAfterSourceSave, refreshContextWithFeedback, refreshResultMessage, reselectedPublicSourceIds, resetSourceHealthToPending, SourceHealthList, SourceSummary, visibleRefreshFeedback, type RefreshContext } from './App'
 import type { SourceHealth } from './repository'
 
 const health: SourceHealth[] = [
@@ -28,7 +28,7 @@ describe('selected source status', () => {
       { sources: [], blockedSources: [], lowPrioritySources: [] },
       { sources: ['arXiv'], blockedSources: [], lowPrioritySources: [] },
     )
-    const reset = resetReselectedSourceHealth(health, reselected)
+    const reset = resetSourceHealthToPending(health, reselected)
     const summary = renderToStaticMarkup(<SourceSummary selectedSources={['arXiv']} health={reset} onOpen={() => {}} />)
     const preferences = renderToStaticMarkup(<SourceHealthList selectedSources={['arXiv']} health={reset} />)
 
@@ -86,6 +86,33 @@ describe('selected source status', () => {
     expect(visibleRefreshFeedback(context.feedback, context.generation)).toBe('')
     context = refreshContextWithFeedback(context, context.generation, 'Fresh feedback for the saved configuration')
     expect(visibleRefreshFeedback(context.feedback, context.generation)).toBe('Fresh feedback for the saved configuration')
+  })
+
+  it('advances the refresh generation when an eligible source is reprioritized', () => {
+    const standard = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [] }
+    const lowerPriority = { ...standard, lowPrioritySources: ['Hacker News'] }
+    const context = refreshContextAfterSourceSave({ generation: 3, feedback: null }, standard, lowerPriority)
+
+    expect(context.generation).toBe(4)
+  })
+
+  it('marks the newly saved eligible configuration pending', () => {
+    const previous = { sources: ['Hacker News', 'arXiv'], blockedSources: [], lowPrioritySources: [] }
+    const next = { sources: ['Hacker News'], blockedSources: [], lowPrioritySources: [] }
+    const reset = resetSourceHealthToPending(health, pendingSourceIdsAfterSave(previous, next))
+    const output = renderToStaticMarkup(<SourceSummary selectedSources={next.sources} health={reset} onOpen={() => {}} />)
+
+    expect(output).toContain('Hacker News: Refresh pending')
+    expect(output).not.toContain('Hacker News: Live')
+  })
+
+  it('clears database-readiness feedback when the repository opens', () => {
+    let context: RefreshContext = { generation: 0, feedback: null }
+    context = refreshContextWithFeedback(context, 0, 'Your local database is still getting ready.', 'repository-readiness')
+
+    context = refreshContextAfterRepositoryReady(context)
+
+    expect(context.feedback).toBeNull()
   })
 
   it('describes repeated live refreshes without claiming new insertions', () => {

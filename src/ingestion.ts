@@ -20,6 +20,7 @@ export type Fetcher = (input: string, options?: { signal?: AbortSignal }) => Pro
 export interface RefreshResult {
   health: SourceHealth[]
   persisted: boolean
+  cancelled: boolean
 }
 
 export interface RefreshOptions {
@@ -27,6 +28,7 @@ export interface RefreshOptions {
   lowPriorityNames?: string[]
   fetcher?: Fetcher
   timeoutMs?: number
+  signal?: AbortSignal
 }
 
 export const SOURCE_REFRESH_TIMEOUT_MS = 8_000
@@ -85,11 +87,12 @@ export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, li
   if (!response.ok) throw new Error(`Hacker News returned ${response.status}`)
   const ids = await response.json()
   if (!Array.isArray(ids)) throw new Error('Hacker News returned an invalid story list')
-  const stories = await Promise.all(ids.slice(0, limit).map(async (id) => {
+  const storyResults = await Promise.allSettled(ids.slice(0, limit).map(async (id) => {
     const item = await fetcher(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { signal })
     if (!item.ok) throw new Error(`Hacker News item ${id} returned ${item.status}`)
     return item.json() as Promise<HackerNewsItem>
   }))
+  const stories = storyResults.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
   return stories.flatMap((story) => {
     const title = story.type === 'story' ? story.title?.trim() : undefined
     const discussion = typeof story.id === 'number' ? `https://news.ycombinator.com/item?id=${story.id}` : undefined
@@ -118,29 +121,34 @@ export async function refreshConfiguredSources(
   const timeoutMs = options.timeoutMs ?? SOURCE_REFRESH_TIMEOUT_MS
   const checkedAt = new Date().toISOString()
   const active = selectPublicSources(selectedNames, options.blockedNames, options.lowPriorityNames)
-  const health: SourceHealth[] = []
+  const staged: Array<{ source: StoredSource; articles: StoredArticle[]; health: SourceHealth }> = []
   const previousHealth = new Map(repository.listSourceHealth().map((entry) => [entry.sourceId, entry]))
   for (const source of active) {
-    repository.upsertSource(source)
+    if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
     try {
       const articles = await withSourceTimeout(source.name, timeoutMs, async (signal) => source.kind === 'hacker-news'
         ? fetchHackerNews(source, fetcher, 8, signal)
-        : parseRss(await fetchRss(source, fetcher, signal), source))
+        : parseRss(await fetchRss(source, fetcher, signal), source), options.signal)
+      if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
       if (!articles.length) throw new Error('The source returned no usable articles')
-      repository.saveArticles(articles)
       const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'live' as const, detail: `${articles.length} live article${articles.length === 1 ? '' : 's'} fetched and stored in local history.`, articleCount: articles.length, checkedAt, lastLiveAt: checkedAt }
-      repository.saveSourceHealth(sourceHealth)
-      health.push(sourceHealth)
+      staged.push({ source, articles, health: sourceHealth })
     } catch (error) {
+      if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
       const detail = error instanceof Error ? error.message : 'The source could not be reached'
       const previous = previousHealth.get(source.id)
       const lastLiveAt = previous?.lastLiveAt ?? (previous?.state === 'live' ? previous.checkedAt : null)
       const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'fallback' as const, detail: `Live refresh unavailable: ${detail}. Local demo samples remain available and saved live history was kept.`, articleCount: 0, checkedAt, lastLiveAt }
-      repository.saveSourceHealth(sourceHealth)
-      health.push(sourceHealth)
+      staged.push({ source, articles: [], health: sourceHealth })
     }
   }
-  return { health, persisted: repository.persist() }
+  if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
+  for (const outcome of staged) {
+    repository.upsertSource(outcome.source)
+    if (outcome.articles.length) repository.saveArticles(outcome.articles)
+    repository.saveSourceHealth(outcome.health)
+  }
+  return { health: staged.map((outcome) => outcome.health), persisted: repository.persist(), cancelled: false }
 }
 
 async function fetchRss(source: StoredSource, fetcher: Fetcher, signal?: AbortSignal): Promise<string> {
@@ -149,19 +157,30 @@ async function fetchRss(source: StoredSource, fetcher: Fetcher, signal?: AbortSi
   return response.text()
 }
 
-async function withSourceTimeout<T>(sourceName: string, timeoutMs: number, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+async function withSourceTimeout<T>(sourceName: string, timeoutMs: number, operation: (signal: AbortSignal) => Promise<T>, externalSignal?: AbortSignal): Promise<T> {
+  if (externalSignal?.aborted) throw new Error(`${sourceName} refresh cancelled`)
   const controller = new AbortController()
   let timeout: ReturnType<typeof setTimeout> | undefined
+  let cancel: (() => void) | undefined
   const expired = new Promise<never>((_, reject) => {
     timeout = setTimeout(() => {
       controller.abort()
       reject(new Error(`${sourceName} timed out after ${Math.ceil(timeoutMs / 1_000)} seconds`))
     }, timeoutMs)
   })
+  const cancelled = new Promise<never>((_resolve, reject) => {
+    if (!externalSignal) return
+    cancel = () => {
+      controller.abort()
+      reject(new Error(`${sourceName} refresh cancelled`))
+    }
+    externalSignal.addEventListener('abort', cancel, { once: true })
+  })
   try {
-    return await Promise.race([operation(controller.signal), expired])
+    return await Promise.race([operation(controller.signal), expired, cancelled])
   } finally {
     if (timeout) clearTimeout(timeout)
+    if (cancel) externalSignal?.removeEventListener('abort', cancel)
     controller.abort()
   }
 }

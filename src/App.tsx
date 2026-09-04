@@ -116,14 +116,20 @@ function configuredSourceIds(preferences: SourcePreferences): string[] {
 }
 
 export function eligibleSourceConfigurationChanged(previous: SourcePreferences, next: SourcePreferences): boolean {
-  const previousIds = configuredSourceIds(previous)
-  const nextIds = configuredSourceIds(next)
-  return previousIds.length !== nextIds.length || previousIds.some((sourceId, index) => sourceId !== nextIds[index])
+  const configuration = (preferences: SourcePreferences) => configuredSources(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources)
+    .map((source) => `${source.id}:${hasSourceName(preferences.lowPrioritySources, source.name) ? 'lower' : 'standard'}`)
+  const previousConfiguration = configuration(previous)
+  const nextConfiguration = configuration(next)
+  return previousConfiguration.length !== nextConfiguration.length || previousConfiguration.some((entry, index) => entry !== nextConfiguration[index])
 }
 
 export function reselectedPublicSourceIds(previous: SourcePreferences, next: SourcePreferences): string[] {
   const previousIds = new Set(configuredSourceIds(previous))
   return configuredSourceIds(next).filter((sourceId) => !previousIds.has(sourceId))
+}
+
+export function pendingSourceIdsAfterSave(previous: SourcePreferences, next: SourcePreferences): string[] {
+  return eligibleSourceConfigurationChanged(previous, next) ? configuredSourceIds(next) : []
 }
 
 function sourceStateLabel(state: SourceHealth['state']): string {
@@ -139,7 +145,7 @@ function sourceHealthDate(value: string): string {
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
 }
 
-export function resetReselectedSourceHealth(health: SourceHealth[], sourceIds: string[]): SourceHealth[] {
+export function resetSourceHealthToPending(health: SourceHealth[], sourceIds: string[]): SourceHealth[] {
   const reselected = new Set(sourceIds)
   return health.map((entry) => {
     if (!reselected.has(entry.sourceId) || entry.state === 'unavailable') return entry
@@ -152,9 +158,9 @@ export function resetReselectedSourceHealth(health: SourceHealth[], sourceIds: s
   })
 }
 
-function applyReselectionReset(repository: BriefRepository, sourceIds: string[]): { health: SourceHealth[]; persisted: boolean } {
+function applySourceHealthReset(repository: BriefRepository, sourceIds: string[]): { health: SourceHealth[]; persisted: boolean } {
   const previous = repository.listSourceHealth()
-  const health = resetReselectedSourceHealth(previous, sourceIds)
+  const health = resetSourceHealthToPending(previous, sourceIds)
   const changed = health.filter((entry, index) => entry !== previous[index])
   for (const entry of changed) repository.saveSourceHealth(entry)
   return { health, persisted: !changed.length || repository.persist() }
@@ -189,7 +195,7 @@ export function SourceHealthList({ selectedSources, blockedSources = [], lowPrio
 }
 
 export function DraftSourceHealthList({ saved, draft, health }: { saved: SourcePreferences; draft: SourcePreferences; health: SourceHealth[] }) {
-  const previewHealth = resetReselectedSourceHealth(health, reselectedPublicSourceIds(saved, draft))
+  const previewHealth = resetSourceHealthToPending(health, reselectedPublicSourceIds(saved, draft))
   return <SourceHealthList selectedSources={draft.sources} blockedSources={draft.blockedSources} lowPrioritySources={draft.lowPrioritySources} health={previewHealth} />
 }
 
@@ -233,6 +239,7 @@ export function SourceSummary({ selectedSources, blockedSources = [], lowPriorit
 
 export interface ScopedRefreshFeedback {
   generation: number
+  kind: 'refresh-result' | 'repository-readiness'
   text: string
 }
 
@@ -246,9 +253,14 @@ export function refreshContextAfterSourceSave(context: RefreshContext, previous:
   return { generation: context.generation + 1, feedback: null }
 }
 
-export function refreshContextWithFeedback(context: RefreshContext, generation: number, text: string): RefreshContext {
+export function refreshContextAfterRepositoryReady(context: RefreshContext): RefreshContext {
+  if (context.feedback?.kind !== 'repository-readiness') return context
+  return { ...context, feedback: null }
+}
+
+export function refreshContextWithFeedback(context: RefreshContext, generation: number, text: string, kind: ScopedRefreshFeedback['kind'] = 'refresh-result'): RefreshContext {
   if (generation !== context.generation) return context
-  return { ...context, feedback: { generation, text } }
+  return { ...context, feedback: { generation, kind, text } }
 }
 
 export function visibleRefreshFeedback(feedback: ScopedRefreshFeedback | null, currentGeneration: number): string {
@@ -281,7 +293,8 @@ export default function App() {
   const searchRef = useRef<HTMLInputElement>(null)
   const activeUtterance = useRef<SpeechSynthesisUtterance | null>(null)
   const repositoryRef = useRef<BriefRepository | null>(null)
-  const pendingReselections = useRef<Set<string>>(new Set())
+  const pendingSourceHealthResets = useRef<Set<string>>(new Set())
+  const activeRefreshController = useRef<AbortController | null>(null)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -304,16 +317,17 @@ export default function App() {
         repository.saveArticles(sampleArticles)
         persistenceAvailable = repository.persist()
       }
-      const reset = applyReselectionReset(repository, [...pendingReselections.current])
-      pendingReselections.current.clear()
+      const reset = applySourceHealthReset(repository, [...pendingSourceHealthResets.current])
+      pendingSourceHealthResets.current.clear()
       persistenceAvailable = persistenceAvailable && reset.persisted
       setRepositoryStorageBlocked(!persistenceAvailable)
       setArticles(repository.listArticles())
       setSourceHealth(reset.health)
+      setRefreshContext(refreshContextAfterRepositoryReady)
     }).catch(() => {
       if (active) setRepositoryStorageBlocked(true)
     })
-    return () => { active = false }
+    return () => { active = false; activeRefreshController.current?.abort() }
   }, [storage])
 
   const speak = (text: string) => {
@@ -340,30 +354,36 @@ export default function App() {
   const refresh = async () => {
     const repository = repositoryRef.current
     const generation = refreshContext.generation
-    const reportRefresh = (text: string) => setRefreshContext((context) => refreshContextWithFeedback(context, generation, text))
-    if (!repository) { reportRefresh('Your local database is still getting ready. Sample content remains available.'); return }
+    const reportRefresh = (text: string, kind?: ScopedRefreshFeedback['kind']) => setRefreshContext((context) => refreshContextWithFeedback(context, generation, text, kind))
+    if (!repository) { reportRefresh('Your local database is still getting ready. Sample content remains available.', 'repository-readiness'); return }
+    const controller = new AbortController()
+    activeRefreshController.current = controller
     setRefreshing(true)
     try {
-      const result = await refreshConfiguredSources(repository, preferences.sources, { blockedNames: preferences.blockedSources, lowPriorityNames: preferences.lowPrioritySources })
+      const result = await refreshConfiguredSources(repository, preferences.sources, { blockedNames: preferences.blockedSources, lowPriorityNames: preferences.lowPrioritySources, signal: controller.signal })
+      if (result.cancelled || controller.signal.aborted) return
       setSourceHealth(repository.listSourceHealth())
       setArticles(repository.listArticles())
       setRepositoryStorageBlocked(!result.persisted)
       reportRefresh(refreshResultMessage(result.health))
     } catch {
-      reportRefresh('Refresh could not finish. Your saved local content is still available.')
+      if (!controller.signal.aborted) reportRefresh('Refresh could not finish. Your saved local content is still available.')
     } finally {
+      if (activeRefreshController.current === controller) activeRefreshController.current = null
       setRefreshing(false)
     }
   }
   const savePreferences = () => {
-    const reselectedIds = reselectedPublicSourceIds(preferences, draft)
+    const sourceConfigurationChanged = eligibleSourceConfigurationChanged(preferences, draft)
+    if (sourceConfigurationChanged) activeRefreshController.current?.abort()
+    const pendingSourceIds = pendingSourceIdsAfterSave(preferences, draft)
     const repository = repositoryRef.current
     if (repository) {
-      const reset = applyReselectionReset(repository, reselectedIds)
+      const reset = applySourceHealthReset(repository, pendingSourceIds)
       setSourceHealth(reset.health)
       if (!reset.persisted) setRepositoryStorageBlocked(true)
     } else {
-      for (const sourceId of reselectedIds) pendingReselections.current.add(sourceId)
+      for (const sourceId of pendingSourceIds) pendingSourceHealthResets.current.add(sourceId)
     }
     setRefreshContext((context) => refreshContextAfterSourceSave(context, preferences, draft))
     setPreferences(draft)

@@ -37,11 +37,24 @@ describe('source parsers', () => {
     expect(article.url).toBe('https://news.ycombinator.com/item?id=101')
     expect(article.origin).toBe('live')
   })
+
+  it('retains healthy Hacker News stories when another item is unavailable', async () => {
+    const fetcher = async (url: string) => {
+      if (url.endsWith('topstories.json')) return { ok: true, status: 200, json: async () => [101, 102], text: async () => '' }
+      if (url.endsWith('/101.json')) return { ok: true, status: 200, json: async () => ({ id: 101, type: 'story', title: 'Healthy story', time: 1_788_422_400 }), text: async () => '' }
+      return { ok: false, status: 404, json: async () => null, text: async () => '' }
+    }
+
+    const articles = await fetchHackerNews({ id: 'hacker-news', name: 'Hacker News', kind: 'hacker-news', endpoint: 'https://hacker-news.firebaseio.com/v0/topstories.json' }, fetcher)
+
+    expect(articles).toEqual([expect.objectContaining({ id: 'hacker-news:101', title: 'Healthy story' })])
+  })
 })
 
 class RecordingRepository implements BriefRepository {
   readonly articles: StoredArticle[] = []
   readonly health: SourceHealth[] = []
+  persistCalls = 0
   constructor(private readonly persistResult = true) {}
   upsertSource(_source: StoredSource) {}
   saveArticles(articles: StoredArticle[]) {
@@ -59,7 +72,7 @@ class RecordingRepository implements BriefRepository {
     else this.health[existing] = health
   }
   listSourceHealth() { return this.health }
-  persist() { return this.persistResult }
+  persist() { this.persistCalls += 1; return this.persistResult }
 }
 
 describe('ingestion failure handling', () => {
@@ -97,6 +110,37 @@ describe('ingestion failure handling', () => {
     const repository = new RecordingRepository(false)
     const result = await refreshConfiguredSources(repository, [])
     expect(result.persisted).toBe(false)
+  })
+
+  it('cancels an invalidated refresh before later requests or repository writes', async () => {
+    const repository = new RecordingRepository()
+    const controller = new AbortController()
+    const requests: string[] = []
+    let requestSignal: AbortSignal | undefined
+    const result = await refreshConfiguredSources(repository, ['Hacker News', 'arXiv'], {
+      lowPriorityNames: ['Hacker News'],
+      signal: controller.signal,
+      fetcher: async (url, fetchOptions) => {
+        requests.push(url)
+        requestSignal = fetchOptions?.signal
+        return {
+          ok: true,
+          status: 200,
+          json: async () => null,
+          text: async () => {
+            controller.abort()
+            return '<rss><channel><item><title>Stale story</title><link>https://example.com/stale</link></item></channel></rss>'
+          },
+        }
+      },
+    })
+
+    expect(result.cancelled).toBe(true)
+    expect(requests).toEqual(['/api/rss/arxiv-ai'])
+    expect(requestSignal?.aborted).toBe(true)
+    expect(repository.articles).toEqual([])
+    expect(repository.health).toEqual([])
+    expect(repository.persistCalls).toBe(0)
   })
 })
 
