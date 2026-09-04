@@ -5,8 +5,8 @@ import type { SourceHealth } from './repository'
 
 const combinedFingerprint = sourcePreferencesFingerprint({ sources: ['Hacker News', 'arXiv'], blockedSources: [], lowPrioritySources: [] })
 const health: SourceHealth[] = [
-  { sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: '2 live articles fetched and stored in local history.', articleCount: 2, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: '2026-09-03T09:00:00.000Z', configurationFingerprint: combinedFingerprint },
-  { sourceId: 'arxiv-ai', sourceName: 'arXiv', state: 'fallback', detail: 'Local demo samples remain available.', articleCount: 0, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: null, configurationFingerprint: combinedFingerprint },
+  { sourceId: 'hacker-news', sourceName: 'Hacker News', state: 'live', detail: '2 live articles fetched and stored in local history.', articleCount: 2, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: '2026-09-03T09:00:00.000Z', retainedArticleCount: 2, configurationFingerprint: combinedFingerprint },
+  { sourceId: 'arxiv-ai', sourceName: 'arXiv', state: 'fallback', detail: 'Local demo samples remain available.', articleCount: 0, checkedAt: '2026-09-03T09:00:00.000Z', lastLiveAt: null, retainedArticleCount: 0, configurationFingerprint: combinedFingerprint },
 ]
 
 describe('selected source status', () => {
@@ -163,7 +163,7 @@ describe('selected source status', () => {
     const message = refreshResultMessage([health[1]])
 
     expect(message).toContain('Sample fallback: arXiv')
-    expect(message).toContain('No prior live history is available for arXiv')
+    expect(message).toContain('No saved live history is currently retained for arXiv')
     expect(message).not.toContain('Saved live history remains available')
   })
 
@@ -172,6 +172,17 @@ describe('selected source status', () => {
     const message = refreshResultMessage([fallbackWithHistory, health[1]])
 
     expect(message).toContain('Saved live history remains available for Hacker News')
-    expect(message).toContain('No prior live history is available for arXiv')
+    expect(message).toContain('No saved live history is currently retained for arXiv')
+  })
+
+  it('uses retained evidence instead of a stale fallback detail claim', () => {
+    const evicted: SourceHealth = { ...health[0], state: 'fallback', articleCount: 0, retainedArticleCount: 0, detail: 'Live refresh unavailable. Local demo samples remain available and saved live history was kept.' }
+    const output = renderToStaticMarkup(<SourceHealthList selectedSources={['Hacker News']} health={[evicted]} />)
+    const message = refreshResultMessage([evicted])
+
+    expect(output).toContain('no saved live history is currently retained')
+    expect(output).not.toContain('saved live history was kept')
+    expect(message).toContain('No saved live history is currently retained for Hacker News')
+    expect(message).not.toContain('Saved live history remains available')
   })
 })

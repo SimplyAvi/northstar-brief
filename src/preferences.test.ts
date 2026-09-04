@@ -57,8 +57,8 @@ describe('preferences helpers', () => {
     expect(refreshStatus('Manual only', live)).toContain('last successful live update Sep 2')
     expect(refreshStatus('Manual only', null)).toContain('no successful live refresh yet')
     expect(fallbackAttemptStatus(fallback, live, true)).toContain('saved live history was kept where available')
-    expect(fallbackAttemptStatus(fallback, null, false)).toContain('no prior live history was available')
-    expect(fallbackAttemptStatus(fallback, null, false)).not.toContain('saved live history')
+    expect(fallbackAttemptStatus(fallback, null, false)).toContain('no saved live history is currently retained')
+    expect(fallbackAttemptStatus(fallback, null, false)).not.toContain('saved live history was kept')
     expect(fallbackAttemptStatus(live, live, true)).toBeNull()
   })
 

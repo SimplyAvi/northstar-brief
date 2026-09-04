@@ -12,6 +12,7 @@ const ACTIVE_SNAPSHOT_KEY = 'active-v1'
 
 export const DATABASE_RECOVERY_NOTICE = 'Northstar set aside an unreadable saved database and started a fresh local history. The quarantined copy was kept for recovery.'
 export const DATABASE_RECOVERY_SESSION_NOTICE = 'Northstar could not read the saved database, so it was left untouched and a fresh session-only history was started.'
+export const DATABASE_CONFLICT_NOTICE = 'A newer local database update was saved in another tab. This tab kept its session changes without overwriting that history; reload to use the newer saved copy.'
 const DATABASE_STORAGE_SESSION_NOTICE = 'Northstar could not access durable database storage. Existing saved data was left untouched, and history changes will stay in this session.'
 
 export type ArticleOrigin = 'live' | 'sample'
@@ -28,6 +29,7 @@ export interface StoredArticle {
   publishedAt: string
   category: string
   origin: ArticleOrigin
+  configurationFingerprint: string | null
 }
 
 export interface StoredSource {
@@ -45,15 +47,18 @@ export interface SourceHealth {
   articleCount: number
   checkedAt: string
   lastLiveAt: string | null
+  retainedArticleCount: number
   configurationFingerprint: string | null
 }
 
 export interface BriefRepository {
   readonly recoveryNotice?: string | null
+  readonly persistenceNotice?: string | null
   upsertSource(source: StoredSource): void
   saveArticles(articles: StoredArticle[]): void
   listArticles(query?: string): StoredArticle[]
   countArticles(): number
+  countRetainedLiveArticles(sourceId: string, configurationFingerprint: string): number
   saveSourceHealth(health: SourceHealth): void
   listSourceHealth(): SourceHealth[]
   persist(): Promise<boolean>
@@ -61,9 +66,18 @@ export interface BriefRepository {
 
 export interface DatabaseSnapshotStore {
   load(): Promise<unknown | null>
-  save(snapshot: Uint8Array): Promise<void>
+  save(snapshot: Uint8Array, expectedGeneration: number | null): Promise<DatabaseSnapshotSaveResult>
   quarantine(snapshot: unknown, source: 'indexeddb' | 'legacy-localstorage'): Promise<string>
 }
+
+export interface DatabaseSnapshotRecord {
+  generation: number
+  data: Uint8Array
+}
+
+export type DatabaseSnapshotSaveResult =
+  | { status: 'saved'; generation: number }
+  | { status: 'conflict'; generation: number | null }
 
 type LegacyDatabaseStorage = Pick<Storage, 'getItem'> & Partial<Pick<Storage, 'removeItem'>>
 type DatabaseFactory = (data?: Uint8Array) => Database
@@ -82,6 +96,17 @@ function snapshotBytes(value: unknown): Uint8Array | undefined {
   if (value instanceof ArrayBuffer) return new Uint8Array(value.slice(0))
   if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
   return undefined
+}
+
+function databaseSnapshot(value: unknown): DatabaseSnapshotRecord | undefined {
+  const legacyData = snapshotBytes(value)
+  if (legacyData) return { generation: 0, data: legacyData }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const data = snapshotBytes(record.data)
+  return Number.isSafeInteger(record.generation) && Number(record.generation) >= 0 && data
+    ? { generation: Number(record.generation), data }
+    : undefined
 }
 
 function snapshotFingerprint(value: unknown): string {
@@ -133,12 +158,27 @@ export class IndexedDbSnapshotStore implements DatabaseSnapshotStore {
     })
   }
 
-  async save(snapshot: Uint8Array): Promise<void> {
+  async save(snapshot: Uint8Array, expectedGeneration: number | null): Promise<DatabaseSnapshotSaveResult> {
     const database = await this.database
-    await new Promise<void>((resolve, reject) => {
+    return new Promise((resolve, reject) => {
       const transaction = database.transaction(SNAPSHOT_STORE_NAME, 'readwrite')
-      transaction.objectStore(SNAPSHOT_STORE_NAME).put(snapshot.slice(), ACTIVE_SNAPSHOT_KEY)
-      transaction.oncomplete = () => resolve()
+      const store = transaction.objectStore(SNAPSHOT_STORE_NAME)
+      const request = store.get(ACTIVE_SNAPSHOT_KEY)
+      let result: DatabaseSnapshotSaveResult = { status: 'conflict', generation: null }
+      request.onsuccess = () => {
+        const hasCurrentSnapshot = request.result != null
+        const current = hasCurrentSnapshot ? databaseSnapshot(request.result) : null
+        const currentGeneration = current?.generation ?? null
+        if ((hasCurrentSnapshot && !current) || currentGeneration !== expectedGeneration) {
+          result = { status: 'conflict', generation: currentGeneration }
+          return
+        }
+        const generation = (currentGeneration ?? 0) + 1
+        store.put({ generation, data: snapshot.slice() } satisfies DatabaseSnapshotRecord, ACTIVE_SNAPSHOT_KEY)
+        result = { status: 'saved', generation }
+      }
+      request.onerror = () => reject(request.error ?? new Error('IndexedDB snapshot generation could not be read'))
+      transaction.oncomplete = () => resolve(result)
       transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB snapshot could not be saved'))
       transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB write was aborted'))
     })
@@ -163,11 +203,13 @@ export class IndexedDbSnapshotStore implements DatabaseSnapshotStore {
 
 export class SqliteBriefRepository implements BriefRepository {
   private persistenceQueue: Promise<void> = Promise.resolve()
+  private persistenceMessage: string | null = null
 
   constructor(
     private readonly database: Database,
     private readonly snapshotStore?: DatabaseSnapshotStore,
     readonly recoveryNotice: string | null = null,
+    private snapshotGeneration: number | null = null,
   ) {
     this.database.run(`
       CREATE TABLE IF NOT EXISTS sources (
@@ -176,15 +218,20 @@ export class SqliteBriefRepository implements BriefRepository {
       CREATE TABLE IF NOT EXISTS articles (
         id TEXT PRIMARY KEY, source_id TEXT NOT NULL, source_name TEXT NOT NULL,
         title TEXT NOT NULL, summary TEXT NOT NULL, url TEXT, published_at TEXT NOT NULL,
-        category TEXT NOT NULL, origin TEXT NOT NULL
+        category TEXT NOT NULL, origin TEXT NOT NULL, configuration_fingerprint TEXT
       );
       CREATE INDEX IF NOT EXISTS articles_published_at ON articles(published_at DESC);
       CREATE TABLE IF NOT EXISTS source_health (
         source_id TEXT PRIMARY KEY, source_name TEXT NOT NULL, state TEXT NOT NULL,
         detail TEXT NOT NULL, article_count INTEGER NOT NULL, checked_at TEXT NOT NULL,
-        last_live_at TEXT, configuration_fingerprint TEXT
+        last_live_at TEXT, retained_article_count INTEGER NOT NULL DEFAULT 0,
+        configuration_fingerprint TEXT
       );
     `)
+    const articleColumns = rows<{ name: string }>(this.database, 'PRAGMA table_info(articles)')
+    if (!articleColumns.some((column) => column.name === 'configuration_fingerprint')) {
+      this.database.run('ALTER TABLE articles ADD COLUMN configuration_fingerprint TEXT')
+    }
     const healthColumns = rows<{ name: string }>(this.database, 'PRAGMA table_info(source_health)')
     if (!healthColumns.some((column) => column.name === 'last_live_at')) {
       this.database.run('ALTER TABLE source_health ADD COLUMN last_live_at TEXT')
@@ -192,8 +239,15 @@ export class SqliteBriefRepository implements BriefRepository {
     if (!healthColumns.some((column) => column.name === 'configuration_fingerprint')) {
       this.database.run('ALTER TABLE source_health ADD COLUMN configuration_fingerprint TEXT')
     }
+    if (!healthColumns.some((column) => column.name === 'retained_article_count')) {
+      this.database.run('ALTER TABLE source_health ADD COLUMN retained_article_count INTEGER NOT NULL DEFAULT 0')
+    }
     this.database.run("UPDATE source_health SET last_live_at = checked_at WHERE state = 'live' AND last_live_at IS NULL")
     this.enforceArticleRetention()
+  }
+
+  get persistenceNotice() {
+    return this.persistenceMessage
   }
 
   upsertSource(source: StoredSource) {
@@ -204,17 +258,26 @@ export class SqliteBriefRepository implements BriefRepository {
   }
 
   saveArticles(articles: StoredArticle[]) {
-    for (const article of articles) {
-      const url = safeWebUrl(article.url)
-      this.database.run(
-        `INSERT INTO articles (id, source_id, source_name, title, summary, url, published_at, category, origin)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET title = excluded.title, summary = excluded.summary, url = excluded.url,
-           published_at = excluded.published_at, category = excluded.category, origin = excluded.origin`,
-        [article.id, article.sourceId, article.sourceName, article.title.trim(), article.summary.trim(), url, article.publishedAt, article.category, article.origin],
-      )
+    this.database.run('BEGIN')
+    try {
+      for (const article of articles) {
+        const url = safeWebUrl(article.url)
+        this.database.run(
+          `INSERT INTO articles (id, source_id, source_name, title, summary, url, published_at, category, origin, configuration_fingerprint)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET source_id = excluded.source_id, source_name = excluded.source_name,
+             title = excluded.title, summary = excluded.summary, url = excluded.url,
+             published_at = excluded.published_at, category = excluded.category, origin = excluded.origin,
+             configuration_fingerprint = excluded.configuration_fingerprint`,
+          [article.id, article.sourceId, article.sourceName, article.title.trim(), article.summary.trim(), url, article.publishedAt, article.category, article.origin, article.configurationFingerprint],
+        )
+      }
+      this.enforceArticleRetention()
+      this.database.run('COMMIT')
+    } catch (error) {
+      this.database.run('ROLLBACK')
+      throw error
     }
-    this.enforceArticleRetention()
   }
 
   private enforceArticleRetention() {
@@ -226,15 +289,24 @@ export class SqliteBriefRepository implements BriefRepository {
         LIMIT ?
       )
     `, [MAX_STORED_LIVE_ARTICLES])
+    this.database.run(`
+      UPDATE source_health
+      SET retained_article_count = (
+        SELECT count(*) FROM articles
+        WHERE articles.source_id = source_health.source_id
+          AND articles.origin = 'live'
+          AND articles.configuration_fingerprint = source_health.configuration_fingerprint
+      )
+    `)
   }
 
   listArticles(query = ''): StoredArticle[] {
-    const needle = `%${query.trim().toLowerCase()}%`
+    const needle = `%${query.trim().toLowerCase().replace(/[\\%_]/g, '\\$&')}%`
     return rows<Record<string, unknown>>(this.database, `
       SELECT id, source_id AS sourceId, source_name AS sourceName, title, summary, url,
-        published_at AS publishedAt, category, origin
+        published_at AS publishedAt, category, origin, configuration_fingerprint AS configurationFingerprint
       FROM articles
-      WHERE lower(title || ' ' || summary || ' ' || source_name || ' ' || category) LIKE ?
+      WHERE lower(title || ' ' || summary || ' ' || source_name || ' ' || category) LIKE ? ESCAPE '\\'
       ORDER BY datetime(published_at) DESC, title ASC
     `, [needle]).map((article) => ({
       id: String(article.id),
@@ -246,6 +318,7 @@ export class SqliteBriefRepository implements BriefRepository {
       publishedAt: String(article.publishedAt),
       category: String(article.category),
       origin: article.origin === 'live' ? 'live' : 'sample',
+      configurationFingerprint: article.configurationFingerprint ? String(article.configurationFingerprint) : null,
     }))
   }
 
@@ -253,14 +326,23 @@ export class SqliteBriefRepository implements BriefRepository {
     return Number(rows<{ count: number }>(this.database, 'SELECT count(*) AS count FROM articles')[0]?.count ?? 0)
   }
 
+  countRetainedLiveArticles(sourceId: string, configurationFingerprint: string) {
+    return Number(rows<{ count: number }>(this.database, `
+      SELECT count(*) AS count FROM articles
+      WHERE source_id = ? AND origin = 'live' AND configuration_fingerprint = ?
+    `, [sourceId, configurationFingerprint])[0]?.count ?? 0)
+  }
+
   saveSourceHealth(health: SourceHealth) {
+    const retainedArticleCount = this.countRetainedLiveArticles(health.sourceId, health.configurationFingerprint ?? '')
     this.database.run(
-      `INSERT INTO source_health (source_id, source_name, state, detail, article_count, checked_at, last_live_at, configuration_fingerprint)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO source_health (source_id, source_name, state, detail, article_count, checked_at, last_live_at, retained_article_count, configuration_fingerprint)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(source_id) DO UPDATE SET source_name = excluded.source_name, state = excluded.state,
          detail = excluded.detail, article_count = excluded.article_count, checked_at = excluded.checked_at,
-         last_live_at = excluded.last_live_at, configuration_fingerprint = excluded.configuration_fingerprint`,
-      [health.sourceId, health.sourceName, health.state, health.detail, health.articleCount, health.checkedAt, health.lastLiveAt, health.configurationFingerprint],
+         last_live_at = excluded.last_live_at, retained_article_count = excluded.retained_article_count,
+         configuration_fingerprint = excluded.configuration_fingerprint`,
+      [health.sourceId, health.sourceName, health.state, health.detail, health.articleCount, health.checkedAt, health.lastLiveAt, retainedArticleCount, health.configurationFingerprint],
     )
   }
 
@@ -268,6 +350,7 @@ export class SqliteBriefRepository implements BriefRepository {
     return rows<Record<string, unknown>>(this.database, `
       SELECT source_id AS sourceId, source_name AS sourceName, state, detail,
         article_count AS articleCount, checked_at AS checkedAt, last_live_at AS lastLiveAt,
+        retained_article_count AS retainedArticleCount,
         configuration_fingerprint AS configurationFingerprint FROM source_health
       ORDER BY source_name ASC
     `).map((health) => ({
@@ -278,6 +361,7 @@ export class SqliteBriefRepository implements BriefRepository {
       articleCount: Number(health.articleCount),
       checkedAt: String(health.checkedAt),
       lastLiveAt: health.lastLiveAt ? String(health.lastLiveAt) : null,
+      retainedArticleCount: Number(health.retainedArticleCount),
       configurationFingerprint: health.configurationFingerprint ? String(health.configurationFingerprint) : null,
     }))
   }
@@ -289,9 +373,17 @@ export class SqliteBriefRepository implements BriefRepository {
     let persisted = false
     const write = this.persistenceQueue.then(async () => {
       try {
-        await snapshotStore.save(snapshot)
-        persisted = true
+        const result = await snapshotStore.save(snapshot, this.snapshotGeneration)
+        if (result.status === 'saved') {
+          this.snapshotGeneration = result.generation
+          this.persistenceMessage = null
+          persisted = true
+        } else {
+          this.persistenceMessage = DATABASE_CONFLICT_NOTICE
+          persisted = false
+        }
       } catch {
+        this.persistenceMessage = null
         persisted = false
       }
     })
@@ -344,10 +436,10 @@ export async function restoreSqliteBriefRepository(
       storageNotice = DATABASE_STORAGE_SESSION_NOTICE
     }
     if (storedSnapshot !== null) {
-      const data = snapshotBytes(storedSnapshot)
-      if (!data) return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot, 'indexeddb')
+      const snapshot = databaseSnapshot(storedSnapshot)
+      if (!snapshot) return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot, 'indexeddb')
       try {
-        return new SqliteBriefRepository(createDatabase(data), snapshotStore)
+        return new SqliteBriefRepository(createDatabase(snapshot.data), snapshotStore, null, snapshot.generation)
       } catch {
         return recoverUnreadableSnapshot(createDatabase, snapshotStore, storedSnapshot, 'indexeddb')
       }

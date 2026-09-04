@@ -7,11 +7,11 @@ export const publicSources: StoredSource[] = [
 ]
 
 export const sampleArticles: StoredArticle[] = [
-  { id: 'sample-tech-power', sourceId: 'sample-tech', sourceName: 'Northstar sample', title: 'Inference demand is shifting the bottleneck from chips to power', summary: 'Data-center power contracts are becoming a more useful lead indicator than GPU allocations.', url: null, publishedAt: '2026-09-03T08:05:00.000Z', category: 'Infrastructure', origin: 'sample' },
-  { id: 'sample-open-weight', sourceId: 'sample-tech', sourceName: 'Northstar sample', title: 'Open-weight model releases sharpen enterprise build-versus-buy', summary: 'The important question is operating cost at production scale, not leaderboard position.', url: null, publishedAt: '2026-09-03T07:40:00.000Z', category: 'Models', origin: 'sample' },
-  { id: 'sample-security', sourceId: 'sample-tech', sourceName: 'Northstar sample', title: 'Security teams are treating agent permissions as an identity problem', summary: 'Watch for policy tooling that verifies tool access before autonomous tasks run.', url: null, publishedAt: '2026-09-03T07:20:00.000Z', category: 'Cybersecurity', origin: 'sample' },
-  { id: 'sample-policy', sourceId: 'sample-world', sourceName: 'Northstar sample', title: 'Trade language returns to the policy calendar', summary: 'No new action in this sample brief. Track affected chip and industrial supply chains.', url: null, publishedAt: '2026-09-03T06:50:00.000Z', category: 'Washington', origin: 'sample' },
-  { id: 'sample-energy', sourceId: 'sample-world', sourceName: 'Northstar sample', title: 'Energy prices remain contained', summary: 'The energy complex is calm, lowering near-term inflation pressure.', url: null, publishedAt: '2026-09-03T06:25:00.000Z', category: 'Europe', origin: 'sample' },
+  { id: 'sample-tech-power', sourceId: 'sample-tech', sourceName: 'Northstar sample', title: 'Inference demand is shifting the bottleneck from chips to power', summary: 'Data-center power contracts are becoming a more useful lead indicator than GPU allocations.', url: null, publishedAt: '2026-09-03T08:05:00.000Z', category: 'Infrastructure', origin: 'sample', configurationFingerprint: null },
+  { id: 'sample-open-weight', sourceId: 'sample-tech', sourceName: 'Northstar sample', title: 'Open-weight model releases sharpen enterprise build-versus-buy', summary: 'The important question is operating cost at production scale, not leaderboard position.', url: null, publishedAt: '2026-09-03T07:40:00.000Z', category: 'Models', origin: 'sample', configurationFingerprint: null },
+  { id: 'sample-security', sourceId: 'sample-tech', sourceName: 'Northstar sample', title: 'Security teams are treating agent permissions as an identity problem', summary: 'Watch for policy tooling that verifies tool access before autonomous tasks run.', url: null, publishedAt: '2026-09-03T07:20:00.000Z', category: 'Cybersecurity', origin: 'sample', configurationFingerprint: null },
+  { id: 'sample-policy', sourceId: 'sample-world', sourceName: 'Northstar sample', title: 'Trade language returns to the policy calendar', summary: 'No new action in this sample brief. Track affected chip and industrial supply chains.', url: null, publishedAt: '2026-09-03T06:50:00.000Z', category: 'Washington', origin: 'sample', configurationFingerprint: null },
+  { id: 'sample-energy', sourceId: 'sample-world', sourceName: 'Northstar sample', title: 'Energy prices remain contained', summary: 'The energy complex is calm, lowering near-term inflation pressure.', url: null, publishedAt: '2026-09-03T06:25:00.000Z', category: 'Europe', origin: 'sample', configurationFingerprint: null },
 ]
 
 export interface FetchResponse { ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }
@@ -33,6 +33,7 @@ export interface RefreshOptions {
 }
 
 export const SOURCE_REFRESH_TIMEOUT_MS = 8_000
+export const HACKER_NEWS_ITEM_TIMEOUT_MS = 2_000
 
 function normalizedSourceNames(names: string[]): Set<string> {
   return new Set(names.map((name) => name.trim().toLowerCase()).filter(Boolean))
@@ -92,24 +93,29 @@ export function parseRss(xml: string, source: StoredSource): StoredArticle[] {
       publishedAt: date.toISOString(),
       category: 'Research',
       origin: 'live' as const,
+      configurationFingerprint: null,
     }]
   })
 }
 
 type HackerNewsItem = { id?: number; title?: string; url?: string; time?: number; text?: string; type?: string }
 
-export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, limit = 8, signal?: AbortSignal): Promise<StoredArticle[]> {
-  const response = await fetcher(source.endpoint ?? '', { signal })
-  if (!response.ok) throw new Error(`Hacker News returned ${response.status}`)
-  const ids = await response.json()
+export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, limit = 8, signal?: AbortSignal, timeoutMs = SOURCE_REFRESH_TIMEOUT_MS): Promise<StoredArticle[]> {
+  const itemTimeoutMs = Math.max(1, Math.min(HACKER_NEWS_ITEM_TIMEOUT_MS, Math.floor(timeoutMs / 2)))
+  const listTimeoutMs = Math.max(1, timeoutMs - itemTimeoutMs)
+  const ids = await withSourceTimeout(source.name, listTimeoutMs, async (requestSignal) => {
+    const response = await fetcher(source.endpoint ?? '', { signal: requestSignal })
+    if (!response.ok) throw new Error(`Hacker News returned ${response.status}`)
+    return response.json()
+  }, signal)
   if (!Array.isArray(ids)) throw new Error('Hacker News returned an invalid story list')
-  const storyResults = await Promise.allSettled(ids.slice(0, limit).map(async (id) => {
-    const item = await fetcher(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { signal })
+  const storyResults = await Promise.allSettled(ids.slice(0, limit).map((id) => withSourceTimeout(`Hacker News item ${id}`, itemTimeoutMs, async (requestSignal) => {
+    const item = await fetcher(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { signal: requestSignal })
     if (!item.ok) throw new Error(`Hacker News item ${id} returned ${item.status}`)
     const story = await item.json()
     if (!story || typeof story !== 'object' || Array.isArray(story)) throw new Error(`Hacker News item ${id} was unavailable`)
     return story as HackerNewsItem
-  }))
+  }, signal)))
   const stories = storyResults.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
   return stories.flatMap((story) => {
     const id = typeof story.id === 'number' && Number.isFinite(story.id) ? story.id : undefined
@@ -128,6 +134,7 @@ export async function fetchHackerNews(source: StoredSource, fetcher: Fetcher, li
       publishedAt: Number.isNaN(date.valueOf()) ? new Date(0).toISOString() : date.toISOString(),
       category: 'Technology',
       origin: 'live' as const,
+      configurationFingerprint: null,
     }]
   })
 }
@@ -142,38 +149,47 @@ export async function refreshConfiguredSources(
   const checkedAt = new Date().toISOString()
   const active = selectPublicSources(selectedNames, options.blockedNames, options.lowPriorityNames)
   const configurationFingerprint = options.configurationFingerprint ?? sourceConfigurationFingerprint(selectedNames, options.blockedNames, options.lowPriorityNames)
-  const staged: Array<{ source: StoredSource; articles: StoredArticle[]; health: SourceHealth }> = []
+  const staged: Array<{ source: StoredSource; articles: StoredArticle[]; failureDetail: string | null; previousLastLiveAt: string | null }> = []
   const previousHealth = new Map(repository.listSourceHealth().map((entry) => [entry.sourceId, entry]))
   for (const source of active) {
     if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
     try {
-      const articles = await withSourceTimeout(source.name, timeoutMs, async (signal) => source.kind === 'hacker-news'
-        ? fetchHackerNews(source, fetcher, 8, signal)
-        : parseRss(await fetchRss(source, fetcher, signal), source), options.signal)
+      const fetchedArticles = source.kind === 'hacker-news'
+        ? await fetchHackerNews(source, fetcher, 8, options.signal, timeoutMs)
+        : await withSourceTimeout(source.name, timeoutMs, async (signal) => parseRss(await fetchRss(source, fetcher, signal), source), options.signal)
       if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
-      if (!articles.length) throw new Error('The source returned no usable articles')
-      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'live' as const, detail: `${articles.length} live article${articles.length === 1 ? '' : 's'} fetched and stored in local history.`, articleCount: articles.length, checkedAt, lastLiveAt: checkedAt, configurationFingerprint }
-      staged.push({ source, articles, health: sourceHealth })
+      if (!fetchedArticles.length) throw new Error('The source returned no usable articles')
+      const articles = fetchedArticles.map((article) => ({ ...article, configurationFingerprint }))
+      staged.push({ source, articles, failureDetail: null, previousLastLiveAt: null })
     } catch (error) {
       if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
       const detail = error instanceof Error ? error.message : 'The source could not be reached'
       const previous = previousHealth.get(source.id)
       const previousForConfiguration = previous?.configurationFingerprint === configurationFingerprint ? previous : undefined
       const lastLiveAt = previousForConfiguration?.lastLiveAt ?? (previousForConfiguration?.state === 'live' ? previousForConfiguration.checkedAt : null)
-      const historyDetail = lastLiveAt
-        ? 'Local demo samples remain available and saved live history was kept.'
-        : 'Local demo samples remain available; this source has no prior live history yet.'
-      const sourceHealth = { sourceId: source.id, sourceName: source.name, state: 'fallback' as const, detail: `Live refresh unavailable: ${detail}. ${historyDetail}`, articleCount: 0, checkedAt, lastLiveAt, configurationFingerprint }
-      staged.push({ source, articles: [], health: sourceHealth })
+      staged.push({ source, articles: [], failureDetail: detail, previousLastLiveAt: lastLiveAt })
     }
   }
   if (options.signal?.aborted) return { health: [], persisted: false, cancelled: true }
   for (const outcome of staged) {
     repository.upsertSource(outcome.source)
     if (outcome.articles.length) repository.saveArticles(outcome.articles)
-    repository.saveSourceHealth(outcome.health)
   }
-  return { health: staged.map((outcome) => outcome.health), persisted: await repository.persist(), cancelled: false }
+  const health = staged.map((outcome): SourceHealth => {
+    const retainedArticleCount = repository.countRetainedLiveArticles(outcome.source.id, configurationFingerprint)
+    if (!outcome.failureDetail) {
+      const retainedDetail = retainedArticleCount
+        ? `${outcome.articles.length} live article${outcome.articles.length === 1 ? '' : 's'} fetched and stored; ${retainedArticleCount} currently retained in local history.`
+        : `${outcome.articles.length} live article${outcome.articles.length === 1 ? '' : 's'} fetched. Newer retained history filled the local limit, so none remain stored.`
+      return { sourceId: outcome.source.id, sourceName: outcome.source.name, state: 'live', detail: retainedDetail, articleCount: outcome.articles.length, checkedAt, lastLiveAt: checkedAt, retainedArticleCount, configurationFingerprint }
+    }
+    const historyDetail = retainedArticleCount > 0
+      ? 'Local demo samples remain available and saved live history was kept.'
+      : 'Local demo samples remain available; no saved live history is currently retained for this source.'
+    return { sourceId: outcome.source.id, sourceName: outcome.source.name, state: 'fallback', detail: `Live refresh unavailable: ${outcome.failureDetail}. ${historyDetail}`, articleCount: 0, checkedAt, lastLiveAt: outcome.previousLastLiveAt, retainedArticleCount, configurationFingerprint }
+  })
+  for (const entry of health) repository.saveSourceHealth(entry)
+  return { health, persisted: await repository.persist(), cancelled: false }
 }
 
 async function fetchRss(source: StoredSource, fetcher: Fetcher, signal?: AbortSignal): Promise<string> {

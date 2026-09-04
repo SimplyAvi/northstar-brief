@@ -146,14 +146,24 @@ function sourceHealthDate(value: string): string {
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
 }
 
+export function sourceHealthDetail(health: SourceHealth): string {
+  if (health.state !== 'fallback') return health.detail
+  const marker = health.detail.indexOf('Local demo samples remain available')
+  const sourceDetail = (marker >= 0 ? health.detail.slice(0, marker) : health.detail).trim()
+  const historyDetail = health.retainedArticleCount > 0
+    ? 'Local demo samples remain available and saved live history was kept.'
+    : 'Local demo samples remain available; no saved live history is currently retained for this source.'
+  return `${sourceDetail}${sourceDetail ? ' ' : ''}${historyDetail}`
+}
+
 export function resetSourceHealthToPending(health: SourceHealth[], sourceIds: string[], configurationFingerprint: string): SourceHealth[] {
   const reselected = new Set(sourceIds)
   return health.map((entry) => {
     if (!reselected.has(entry.sourceId)) return entry
     if (entry.state === 'unavailable') {
-      return entry.configurationFingerprint === configurationFingerprint && entry.lastLiveAt === null
+      return entry.configurationFingerprint === configurationFingerprint && entry.lastLiveAt === null && entry.retainedArticleCount === 0
         ? entry
-        : { ...entry, lastLiveAt: null, configurationFingerprint }
+        : { ...entry, lastLiveAt: null, retainedArticleCount: 0, configurationFingerprint }
     }
     return {
       ...entry,
@@ -161,6 +171,7 @@ export function resetSourceHealthToPending(health: SourceHealth[], sourceIds: st
       detail: `Refresh pending. Historical last-known status: ${sourceStateLabel(entry.state)}, checked ${sourceHealthDate(entry.checkedAt)}.`,
       articleCount: 0,
       lastLiveAt: null,
+      retainedArticleCount: 0,
       configurationFingerprint,
     }
   })
@@ -199,7 +210,7 @@ export function SourceHealthList({ selectedSources, blockedSources = [], lowPrio
     {configured.length ? <div className="source-health-list">{configured.map((source) => {
       const entry = byId.get(source.id)
       const state = entry?.state ?? 'unavailable'
-      const detail = entry?.detail ?? 'Not refreshed yet. Local sample content remains available.'
+      const detail = entry ? sourceHealthDetail(entry) : 'Not refreshed yet. Local sample content remains available.'
       return <div className="source-health-row" key={source.id}><div><strong>{source.name}{hasSourceName(lowPrioritySources, source.name) ? <span className="priority-label">Lower priority</span> : null}</strong><small>{detail}</small></div><span className={`source-state ${state}`}>{entry ? sourceStateLabel(state) : 'Not refreshed'}</span></div>
     })}</div> : <p className="source-health-note">{excluded.length ? 'No selected public adapter is currently eligible for refresh.' : 'None of your selected source preferences has a public adapter yet.'} Local demo samples remain available.</p>}
     {excluded.length ? <p className="source-health-note saved-only">Excluded from public refresh: {excluded.map((source) => source.name).join(', ')}.</p> : null}
@@ -308,15 +319,15 @@ export function refreshResultMessage(health: SourceHealth[]): string {
   const liveNames = health.filter((entry) => entry.state === 'live').map((entry) => entry.sourceName)
   const fallback = health.filter((entry) => entry.state === 'fallback')
   const fallbackNames = fallback.map((entry) => entry.sourceName)
-  const historyNames = fallback.filter((entry) => entry.lastLiveAt).map((entry) => entry.sourceName)
-  const sampleOnlyNames = fallback.filter((entry) => !entry.lastLiveAt).map((entry) => entry.sourceName)
+  const historyNames = fallback.filter((entry) => entry.retainedArticleCount > 0).map((entry) => entry.sourceName)
+  const sampleOnlyNames = fallback.filter((entry) => entry.retainedArticleCount === 0).map((entry) => entry.sourceName)
   if (!health.length) return 'No selected source is eligible for public refresh. Your local demo samples and saved history are unchanged.'
   const parts = liveNames.length
     ? [`Live: ${liveNames.join(', ')}.`]
     : []
   if (fallbackNames.length) parts.push(`Sample fallback: ${fallbackNames.join(', ')}.`)
   if (historyNames.length) parts.push(`Saved live history remains available for ${historyNames.join(', ')}.`)
-  if (sampleOnlyNames.length) parts.push(`No prior live history is available for ${sampleOnlyNames.join(', ')}; local demo samples remain available.`)
+  if (sampleOnlyNames.length) parts.push(`No saved live history is currently retained for ${sampleOnlyNames.join(', ')}; local demo samples remain available.`)
   if (!fallbackNames.length) parts.push('Articles were refreshed in local history.')
   return parts.join(' ')
 }
@@ -329,6 +340,7 @@ export default function App() {
   const [profileStorageBlocked, setProfileStorageBlocked] = useState(false)
   const [repositoryStorageBlocked, setRepositoryStorageBlocked] = useState(false)
   const [repositoryRecoveryNotice, setRepositoryRecoveryNotice] = useState('')
+  const [repositoryPersistenceNotice, setRepositoryPersistenceNotice] = useState('')
   const [repositoryState, setRepositoryState] = useState<RepositoryState>('loading')
   const [historyOpen, setHistoryOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -366,8 +378,9 @@ export default function App() {
       const reset = await applySourceHealthReset(repository, pendingReset?.sourceIds ?? [], pendingReset?.configurationFingerprint ?? sourcePreferencesFingerprint(preferences))
       if (!active) return
       pendingSourceHealthReset.current = null
-      setRepositoryStorageBlocked(!reset.persisted)
+      setRepositoryStorageBlocked(!reset.persisted && !repository.persistenceNotice)
       setRepositoryRecoveryNotice(repository.recoveryNotice ?? '')
+      setRepositoryPersistenceNotice(repository.persistenceNotice ?? '')
       setRepositoryState('ready')
       setArticles(repository.listArticles())
       setSourceHealth(reset.health)
@@ -375,6 +388,7 @@ export default function App() {
     }).catch(() => {
       if (!active) return
       setRepositoryRecoveryNotice('')
+      setRepositoryPersistenceNotice('')
       setRepositoryState('unavailable')
       setRefreshContext(refreshContextAfterRepositoryUnavailable)
     })
@@ -419,7 +433,8 @@ export default function App() {
       if (result.cancelled || controller.signal.aborted) return
       setSourceHealth(repository.listSourceHealth())
       setArticles(repository.listArticles())
-      setRepositoryStorageBlocked(!result.persisted)
+      setRepositoryStorageBlocked(!result.persisted && !repository.persistenceNotice)
+      setRepositoryPersistenceNotice(repository.persistenceNotice ?? '')
       reportRefresh(refreshResultMessage(result.health))
     } catch {
       if (!controller.signal.aborted) reportRefresh('Refresh could not finish. Your saved local content is still available.')
@@ -438,7 +453,8 @@ export default function App() {
     if (repository) {
       const reset = await applySourceHealthReset(repository, pendingSourceIds, nextConfigurationFingerprint)
       setSourceHealth(reset.health)
-      if (!reset.persisted) setRepositoryStorageBlocked(true)
+      setRepositoryStorageBlocked(!reset.persisted && !repository.persistenceNotice)
+      setRepositoryPersistenceNotice(repository.persistenceNotice ?? '')
     } else if (sourceConfigurationChanged) {
       pendingSourceHealthReset.current = { sourceIds: pendingSourceIds, configurationFingerprint: nextConfigurationFingerprint }
     }
@@ -457,7 +473,7 @@ export default function App() {
   const currentSourceHealth = useMemo(() => selectedHealth(preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, visibleSourceHealth), [preferences.sources, preferences.blockedSources, preferences.lowPrioritySources, visibleSourceHealth])
   const lastLiveUpdated = useMemo(() => latestDate(currentSourceHealth.map((entry) => entry.lastLiveAt)), [currentSourceHealth])
   const lastRefreshAttempt = useMemo(() => latestDate(currentSourceHealth.filter((entry) => entry.state !== 'unavailable').map((entry) => entry.checkedAt)), [currentSourceHealth])
-  const fallbackHasSavedLiveHistory = currentSourceHealth.some((entry) => entry.state === 'fallback' && Boolean(entry.lastLiveAt))
+  const fallbackHasSavedLiveHistory = currentSourceHealth.some((entry) => entry.state === 'fallback' && entry.retainedArticleCount > 0)
   const fallbackAttempt = fallbackAttemptStatus(lastRefreshAttempt, lastLiveUpdated, fallbackHasSavedLiveHistory)
   const matchingHistory = useMemo(() => articles.filter((item) => `${item.title} ${item.summary} ${item.sourceName} ${item.category}`.toLowerCase().includes(query.toLowerCase())), [articles, query])
   const technologyArticles = useMemo(() => articles.filter((item) => ['Technology', 'Infrastructure', 'Models', 'Cybersecurity', 'Research'].includes(item.category)).slice(0, 3), [articles])
@@ -477,6 +493,7 @@ export default function App() {
       <SourceSummary selectedSources={preferences.sources} blockedSources={preferences.blockedSources} lowPrioritySources={preferences.lowPrioritySources} health={visibleSourceHealth} onOpen={openPreferences} />
       {refreshNote && refreshNote !== repositoryNotice && <div className="search-feedback" role="status">{refreshNote}</div>}
       {repositoryRecoveryNotice && <div className="search-feedback" role="status">{repositoryRecoveryNotice}</div>}
+      {repositoryPersistenceNotice && <div className="search-feedback" role="status">{repositoryPersistenceNotice}</div>}
       {repositoryNotice && <div className="search-feedback" role="status">{repositoryNotice}</div>}
       {profileStorageBlocked && <div className="search-feedback" role="status">Profile persistence is unavailable · your preference changes apply to this session only.</div>}
       <section id="brief" className="hero-grid"><div className="hero-copy"><p className="eyebrow">Morning synopsis · {preferences.analysisStyle}</p><h1>Find the signal<br /><em>before the noise.</em></h1><p className="synopsis">{personalizedSynopsis}</p><div className="listen-row"><button className="primary-button" onClick={() => speak(personalizedSynopsis)}><Icon name="volume" />Listen to quick brief</button>{speechState === 'speaking' || speechState === 'paused' ? <><button className="secondary-button compact" onClick={togglePause}>{speechState === 'paused' ? 'Resume' : 'Pause'}</button><button className="secondary-button compact" onClick={stopSpeech}><Icon name="stop" />Stop</button></> : null}<span className={`speech-status ${speechState}`}>{speechState === 'unsupported' ? 'Speech is unavailable in this browser.' : speechState === 'speaking' ? 'Now reading' : speechState === 'paused' ? 'Paused' : `${minutes} · ${preferences.voiceName} preference`}</span></div></div><div className="orb-panel" aria-label="Animated voice focal point"><div className={`orb ${speechState === 'speaking' ? 'speaking' : ''}`}><div className="orb-core"><Icon name="spark" size={28} /></div><span className="orb-ring ring-one" /><span className="orb-ring ring-two" /></div><div className="waveform" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--delay': `${i * 45}ms`, '--height': `${18 + ((i * 17) % 42)}px` } as React.CSSProperties} />)}</div><p>{speechState === 'speaking' ? 'Northstar is reading your brief' : `${preferences.voiceName} voice preference · browser synthesis`}</p></div></section>
