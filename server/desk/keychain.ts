@@ -8,7 +8,7 @@ export interface SecretStore {
 }
 
 export interface KeychainOptions {
-  /** Path to the `security` program; tests point it at a stand-in so the captain's real keychain is never touched. */
+  /** Path to the `security` program; tests point it at a stand-in so a real keychain is never touched. */
   securityPath?: string
   service?: string
 }

@@ -22,6 +22,7 @@ let closeServer = () => {}
 const BUFFER_KEY = 'standin-buffer-key-not-real'
 const buffer = new BufferStandIn(BUFFER_KEY)
 let keychainFile = ''
+let deskStore: DeskStore
 
 async function launch(): Promise<Browser> {
   try { return await chromium.launch({ channel: 'chrome' }) } catch { return chromium.launch() }
@@ -31,8 +32,9 @@ beforeAll(async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'desk-dist-'))
   await build({ root, logLevel: 'silent', build: { outDir, emptyOutDir: true } })
   const store = new DeskStore(':memory:')
+  deskStore = store
   await seedRecordedDigests(store, NOW)
-  // The key goes through the real keychain code into a stand-in `security` program; the captain's keychain is never touched.
+  // The key goes through the real keychain code into a stand-in `security` program; the developer's own keychain is never touched.
   keychainFile = join(outDir, 'keychain.json')
   process.env.FAKE_KEYCHAIN_FILE = keychainFile
   const secrets = macKeychain({ securityPath: fileURLToPath(new URL('./fixtures/fake-security.mjs', import.meta.url)) })
@@ -116,6 +118,8 @@ describe('Big picture in a real browser', () => {
     const settingsReply = await (await fetch(`${baseUrl}/api/desk/settings`)).text()
     const publishingReply = await (await fetch(`${baseUrl}/api/desk/publishing`)).text()
     expect(settingsReply + publishingReply).not.toContain(BUFFER_KEY)
+    const stored = ['kv', 'drafts', 'publications'].map((table) => JSON.stringify(deskStore.db.prepare(`SELECT * FROM ${table}`).all())).join('')
+    expect(stored).not.toContain(BUFFER_KEY)
 
     await page.getByRole('button', { name: 'Manufacturing', exact: true }).first().click()
     await page.getByRole('button', { name: /Defense and Tech Investment Surge/ }).click()

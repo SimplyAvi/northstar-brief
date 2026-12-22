@@ -7,10 +7,12 @@ export interface BufferOrganization { id: string; name: string }
 export type BufferStatus = 'draft' | 'error' | 'needs_approval' | 'scheduled' | 'sending' | 'sent'
 export interface BufferPost { id: string; status: BufferStatus; dueAt: string | null; sentAt: string | null }
 
-/** `graphql` marks an answer Buffer gave about the request itself (such as an unknown post), as opposed to a failed connection or a refused key. */
+const REFUSED = 'Buffer refused the key. Save a new key in Settings.'
+
+/** `code` is the `extensions.code` Buffer puts on a system error in its `errors` array (UNAUTHORIZED, FORBIDDEN, NOT_FOUND, UNEXPECTED, ...); those answers come with HTTP 200. */
 export class BufferError extends Error {
-  readonly graphql: boolean
-  constructor(message: string, graphql = false) { super(message); this.graphql = graphql }
+  readonly code: string | null
+  constructor(message: string, code: string | null = null) { super(message); this.code = code }
 }
 
 type Fetcher = typeof fetch
@@ -29,10 +31,14 @@ export class BufferClient {
       body: JSON.stringify({ query, variables }),
       signal: AbortSignal.timeout(30_000),
     })
-    if (response.status === 401 || response.status === 403) throw new BufferError('Buffer refused the key. Save a new key in Settings.')
+    if (response.status === 401 || response.status === 403) throw new BufferError(REFUSED, 'UNAUTHORIZED')
+    if (response.status === 429) throw new BufferError("Buffer's request limit is reached. Try again in a few minutes.", 'RATE_LIMIT_EXCEEDED')
     if (!response.ok) throw new BufferError(`Buffer answered ${response.status}`)
-    const body = (await response.json()) as { data?: T; errors?: Array<{ message?: string }> }
-    if (body.errors?.length) throw new BufferError(`Buffer: ${body.errors.map((e) => e.message).join('; ')}`, true)
+    const body = (await response.json()) as { data?: T; errors?: Array<{ message?: string; extensions?: { code?: string } }> }
+    if (body.errors?.length) {
+      const code = body.errors[0].extensions?.code ?? null
+      throw new BufferError(code === 'UNAUTHORIZED' || code === 'FORBIDDEN' ? REFUSED : `Buffer: ${body.errors.map((e) => e.message).join('; ')}`, code)
+    }
     if (!body.data) throw new BufferError('Buffer sent no data')
     return body.data
   }

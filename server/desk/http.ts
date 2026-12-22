@@ -137,6 +137,9 @@ export function createDeskServer({ service, staticDir, agents, onQuit }: DeskSer
     const url = new URL(req.url ?? '/', 'http://localhost')
     if (url.pathname.startsWith('/api/desk/')) {
       // A web page the person visits can send simple cross-site POSTs and rebind its own name to 127.0.0.1; both are refused here.
+      // Reads cost Buffer requests and Keychain launches, so a page on another site must not be able to loop them either.
+      const site = req.headers['sec-fetch-site']
+      if (site === 'cross-site' || site === 'same-site') return send(res, 403, { error: 'Forbidden origin' })
       const host = (req.headers.host ?? '').replace(/:\d+$/, '')
       if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host' })
       if (req.method !== 'GET' && !(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, { error: 'JSON requests only' })

@@ -37,7 +37,7 @@ export interface PublisherOptions {
 
 /**
  * Sends approved drafts to Buffer's queue. The only path to Buffer's createPost is approve(), which a person triggers
- * for one draft; no schedule or timer sends anything on its own, which is what the "approve each post" answer means.
+ * for one draft; no schedule or timer sends anything on its own, so nothing leaves without Approve.
  */
 export class Publisher {
   private readonly inFlight = new Set<string>()
@@ -149,7 +149,7 @@ export class Publisher {
     return { published, problems }
   }
 
-  /** Reads each unfinished post back from Buffer; a post Buffer no longer knows is shown as an error, not left "scheduled". */
+  /** Reads each unfinished post back from Buffer; only a post Buffer reports as NOT_FOUND is shown as an error; a refused key or a Buffer outage leaves every post as it was. */
   async refreshStatus(): Promise<PublicationRow[]> {
     const open = this.store.listPublications().filter((p) => p.status === 'scheduled' || p.status === 'sending')
     if (!open.length) return []
@@ -162,7 +162,7 @@ export class Publisher {
         status = post.status
         due = post.dueAt ? Date.parse(post.dueAt) : null
       } catch (error) {
-        if (!(error instanceof BufferError && error.graphql)) throw error
+        if (!(error instanceof BufferError && error.code === 'NOT_FOUND')) throw error
       }
       this.store.updatePublication(row.id, status === 'missing' ? 'error' : status, Number.isFinite(due) ? due : null, this.options.now())
     }

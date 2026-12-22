@@ -18,6 +18,9 @@ export class BufferStandIn {
   /** Posts the stand-in already holds for a channel before the test starts, as a nearly full queue would. */
   preloaded: Record<string, number> = {}
   rejectNext: string | null = null
+  /** When set, every request answers this system error code instead of its normal data. */
+  failWith: string | null = null
+  failPosts = false
   private server: Server | null = null
 
   constructor(readonly key: string) {}
@@ -28,10 +31,12 @@ export class BufferStandIn {
       req.on('data', (c) => chunks.push(c))
       req.on('end', () => {
         const auth = req.headers.authorization ?? ''
-        if (auth !== `Bearer ${this.key}`) { res.writeHead(401); res.end('{}'); return }
+        // Buffer answers a bad key with HTTP 200 and an UNAUTHORIZED error, as its error guide documents.
+        if (auth !== `Bearer ${this.key}`) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: null, errors: [{ message: 'Not authorized', extensions: { code: 'UNAUTHORIZED' } }] })); return }
         const { query, variables } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { query: string; variables: Record<string, any> }
         const operation = /createPost\(/.test(query) ? 'createPost' : /posts\(/.test(query) ? 'posts' : /post\(/.test(query) ? 'post' : /channels\(/.test(query) ? 'channels' : 'account'
         this.requests.push({ operation, auth, variables })
+        if (this.failWith || (this.failPosts && operation === 'posts')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: null, errors: [{ message: 'Something went wrong', extensions: { code: this.failWith ?? 'UNEXPECTED' } }] })); return }
         res.writeHead(200, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify(this.answer(operation, variables)))
       })
@@ -60,7 +65,7 @@ export class BufferStandIn {
       }
       default: {
         const post = this.posts.find((p) => p.id === variables.input.id)
-        return post ? { data: { post: { id: post.id, status: post.status, dueAt: post.dueAt, sentAt: post.status === 'sent' ? post.dueAt : null } } } : { errors: [{ message: 'Post not found' }] }
+        return post ? { data: { post: { id: post.id, status: post.status, dueAt: post.dueAt, sentAt: post.status === 'sent' ? post.dueAt : null } } } : { errors: [{ message: 'Post not found', extensions: { code: 'NOT_FOUND' } }] }
       }
     }
   }

@@ -39,7 +39,7 @@ async function connected() {
 beforeEach(() => setup())
 afterEach(() => { standIn.stop(); delete process.env.FAKE_KEYCHAIN_FILE })
 
-// Source: the review answer "each" - nothing leaves without Approve - and the goal's Buffer scheduling of approved drafts.
+// Source: the requirement that nothing leaves without Approve, and that approved drafts are scheduled in Buffer at set times.
 describe('publishing approved drafts to Buffer', () => {
   it('sends nothing to Buffer until Approve is pressed, then schedules each channel at the next 12:30 slot', async () => {
     await connected()
@@ -107,6 +107,34 @@ describe('publishing approved drafts to Buffer', () => {
     standIn.posts.splice(1, 1)
     const rows = await publisher.refreshStatus()
     expect(rows.map((r) => [r.target, r.status]).sort()).toEqual([['linkedin', 'error'], ['x', 'sent']])
+  })
+
+  it('keeps every post scheduled when Buffer answers a refused key or an outage while reading status', async () => {
+    await connected()
+    await publisher.approve(draftId, ['x', 'linkedin'])
+    for (const code of ['UNAUTHORIZED', 'UNEXPECTED']) {
+      standIn.failWith = code
+      await expect(publisher.refreshStatus()).rejects.toThrow()
+      expect(store.listPublications().map((r) => r.status)).toEqual(['scheduled', 'scheduled'])
+    }
+    standIn.failWith = null
+    standIn.posts[0].status = 'sent'
+    expect((await publisher.refreshStatus()).map((r) => r.status).sort()).toEqual(['scheduled', 'sent'])
+  })
+
+  it('refuses a channel whose queue count cannot be read instead of guessing', async () => {
+    await connected()
+    standIn.failPosts = true
+    const result = await publisher.approve(draftId, ['x'])
+    expect(result.problems).toEqual(['X: Buffer: Something went wrong'])
+    expect(standIn.posts).toEqual([])
+  })
+
+  it('schedules at the posting times the person saved, not the defaults', async () => {
+    await connected()
+    publisher.configure({ times: '09:15' })
+    await publisher.approve(draftId, ['x'])
+    expect(standIn.posts[0].dueAt).toBe(new Date(at(23, 9, 15)).toISOString())
   })
 
   it('does not mark a post as failed when Buffer cannot be reached', async () => {
