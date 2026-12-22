@@ -11,6 +11,7 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:slow": "DESK_SLOW_TESTS=1 vitest run slow",
     "lint": "tsc -b --noEmit"
   },
   "dependencies": {
