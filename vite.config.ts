@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { createRssBridgeMiddleware } from './server/rss-bridge.ts'
@@ -22,5 +22,7 @@ export default defineConfig({
   build: { outDir: process.env.NORTHSTAR_OUT_DIR || 'dist' },
   test: {
     environment: 'node',
+    // A *.slow.test.ts journey waits out real limits of several minutes, so only `npm run test:slow` runs it.
+    exclude: [...configDefaults.exclude, ...(process.env.DESK_SLOW_TESTS ? [] : ['**/*.slow.test.ts'])],
   },
 })

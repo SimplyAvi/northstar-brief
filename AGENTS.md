@@ -3,6 +3,7 @@
 This file is the project's committed home for project-intrinsic agent knowledge: build, test, release, architecture, and sharp-edge notes that should travel with the code.
 
 - Add durable project-specific notes here as they are discovered through real work.
+- `npm test` skips `*.slow.test.ts` journeys, which wait out real limits of several minutes; run `npm run test:slow` when changing what they cover (`.github/workflows/slow-journeys.yml` lists those paths and runs them on such pull requests).
 
 ## Maintaining this file
 

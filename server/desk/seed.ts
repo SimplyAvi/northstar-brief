@@ -15,12 +15,17 @@ export const recordedModel: ModelClient = {
   },
 }
 
-/** Fills a store with the headlines the model was given in the recording, then digests them with the recorded answers. */
-export async function seedRecordedDigests(store: DeskStore, now: number) {
+/** Fills a store with the headlines the model was given in the recording, as if the feeds had just been collected. */
+export function seedRecordedHeadlines(store: DeskStore, now: number) {
   const run = recordedRun()
   for (const segment of SEGMENTS) {
     const feed = bundledFeeds('http://127.0.0.1:1200').find((f) => f.segment === segment)!
     store.saveItems(feed, run.segments[segment].input.map((h) => ({ id: h.link, title: h.title, link: h.link, snippet: h.desc, publishedAt: now - h.age_h * 3_600_000 })), now)
   }
+}
+
+/** Fills a store with the recorded headlines, then digests them with the recorded answers. */
+export async function seedRecordedDigests(store: DeskStore, now: number) {
+  seedRecordedHeadlines(store, now)
   return runAllDigests(store, recordedModel, { now })
 }
