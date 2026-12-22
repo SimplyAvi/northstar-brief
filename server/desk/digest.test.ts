@@ -96,3 +96,24 @@ describe('running a segment digest', () => {
     expect(results).toHaveLength(8)
   })
 })
+
+// Source: the plan's analysis fix - a worker_call and a wealthy_call per story, each with a reason.
+describe('who gains and who pays calls', () => {
+  const raw = () => JSON.parse(JSON.stringify(manufacturing.digest)) as Digest
+
+  it('keeps a call with a known verdict and a reason', () => {
+    const input = raw()
+    input.stories[0].worker_call = { verdict: 'pays', reason: '  Plant closures cost local jobs.  ' }
+    expect(validateDigest(input, headlines).stories[0].worker_call).toEqual({ verdict: 'pays', reason: 'Plant closures cost local jobs.' })
+  })
+
+  it('drops a call with an unknown verdict or no reason, and still shows digests recorded before calls existed', () => {
+    const input = raw()
+    ;(input.stories[0] as unknown as Record<string, unknown>).worker_call = { verdict: 'thrives', reason: 'x' }
+    ;(input.stories[0] as unknown as Record<string, unknown>).wealthy_call = { verdict: 'gains', reason: ' ' }
+    const story = validateDigest(input, headlines).stories[0]
+    expect(story.worker_call).toBeUndefined()
+    expect(story.wealthy_call).toBeUndefined()
+    expect(story.title).toBe((manufacturing.digest as Digest).stories[0].title)
+  })
+})

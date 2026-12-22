@@ -53,9 +53,7 @@ afterAll(async () => { await browser?.close(); closeServer(); buffer.stop() })
 describe('Big picture in a real browser', () => {
   it('opens Manufacturing, shows a story card, drafts from a take and offers an X link carrying the draft', async () => {
     const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
-    await page.goto(`${baseUrl}/#/big-picture`)
-
-    await page.getByRole('button', { name: 'Manufacturing', exact: true }).first().click()
+    await page.goto(`${baseUrl}/#/big-picture/manufacturing`)
     await page.getByText('Manufacturing faces mixed signals').waitFor()
     await page.getByRole('button', { name: /Defense and Tech Investment Surge/ }).click()
 
@@ -95,9 +93,7 @@ describe('Big picture in a real browser', () => {
   // The recorded model run filed hacking groups as people or companies until the hackers kind existed.
   it('opens Cybersecurity and shows a story card with the hackers among its players, worker and wealthy columns and its security sources', async () => {
     const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
-    await page.goto(`${baseUrl}/#/big-picture`)
-
-    await page.getByRole('button', { name: 'Cybersecurity', exact: true }).click()
+    await page.goto(`${baseUrl}/#/big-picture/cybersecurity`)
     await page.getByText(/^AI-powered cyberattacks are hitting critical US infrastructure/).waitFor()
     await page.getByRole('button', { name: /US Unseals ShinyHunters Indictment/ }).click()
 
@@ -118,10 +114,47 @@ describe('Big picture in a real browser', () => {
     await page.close()
   }, 60_000)
 
+  // Source: "when I go from different pages, like from world to another page, it's the same information on both pages ... it should be based off of the folders".
+  it('gives each topic page its own address and only its own folder headlines and stories', async () => {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
+    const seen: Record<string, { headlines: string[]; stories: string[] }> = {}
+    for (const [slug, label] of [['world', 'World'], ['cybersecurity', 'Cybersecurity'], ['manufacturing', 'Manufacturing']] as const) {
+      await page.goto(`${baseUrl}/#/big-picture`)
+      await page.getByRole('group', { name: 'Topics' }).getByRole('link', { name: label, exact: true }).click()
+      await page.waitForURL(`**/#/big-picture/${slug}`)
+      await page.getByRole('region', { name: `${label} headlines` }).waitFor()
+      seen[slug] = {
+        headlines: await page.locator('.bp-headlines li a').allInnerTexts(),
+        stories: await page.locator('.bp-list button').evaluateAll((els) => els.map((el) => el.textContent ?? '')),
+      }
+      expect(await page.getByRole('group', { name: 'Topics' }).getByRole('link', { name: label, exact: true }).getAttribute('aria-current')).toBe('page')
+    }
+    const lists = Object.values(seen)
+    for (const one of lists) { expect(one.headlines.length).toBeGreaterThan(0); expect(one.stories.length).toBeGreaterThan(0) }
+    const all = lists.flatMap((l) => [...l.headlines, ...l.stories])
+    expect(new Set(all).size).toBe(all.length)
+    // Moving between pages by the browser's own back button returns to the earlier topic.
+    await page.goBack()
+    await page.waitForURL('**/#/big-picture')
+    await page.close()
+  }, 60_000)
+
+  // Source: "summarize how one relates to another, making a chart in order to see what is relevant to one another".
+  it('draws a chart of the topics that share players and lists the shared names', async () => {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
+    await page.goto(`${baseUrl}/#/big-picture`)
+    await page.getByRole('img', { name: /Chart of \d+ links between topics/ }).waitFor()
+    const rows = await page.locator('.bp-links li').allInnerTexts()
+    expect(rows.some((r) => r.includes('AI and tech ↔ Startups') && r.includes('Anthropic') && r.includes('OpenAI'))).toBe(true)
+    expect(rows.some((r) => r.includes('AI and tech ↔ Manufacturing'))).toBe(false)
+    expect(await page.locator('line[data-link]').count()).toBe(rows.length)
+    await page.close()
+  }, 60_000)
+
   it('shows Settings with the voice samples, login switches and every feed with its status', async () => {
     const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
     await page.goto(`${baseUrl}/#/big-picture`)
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('group', { name: 'Recaps and tools' }).getByRole('link', { name: 'Settings', exact: true }).click()
     await page.getByRole('heading', { name: 'Your voice' }).waitFor()
     await page.getByRole('checkbox', { name: /Digests at 6 AM, noon and 6 PM/ }).click()
     await page.getByText('Digests will run at 6 AM, noon and 6 PM.').waitFor()
@@ -134,7 +167,7 @@ describe('Big picture in a real browser', () => {
     const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
     await page.goto(`${baseUrl}/#/big-picture`)
 
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('group', { name: 'Recaps and tools' }).getByRole('link', { name: 'Settings', exact: true }).click()
     await page.getByLabel('Buffer API key').fill(BUFFER_KEY)
     await page.getByRole('button', { name: 'Save key' }).click()
     await page.getByText('Buffer key saved in the Keychain.').waitFor()
@@ -151,7 +184,7 @@ describe('Big picture in a real browser', () => {
     const stored = ['kv', 'drafts', 'publications'].map((table) => JSON.stringify(deskStore.db.prepare(`SELECT * FROM ${table}`).all())).join('')
     expect(stored).not.toContain(BUFFER_KEY)
 
-    await page.getByRole('button', { name: 'Manufacturing', exact: true }).first().click()
+    await page.getByRole('group', { name: 'Topics' }).getByRole('link', { name: 'Manufacturing', exact: true }).click()
     await page.getByRole('button', { name: /Defense and Tech Investment Surge/ }).click()
     await page.getByLabel('Your one-line take (required)').fill('Investment money is flowing into reshoring but workers pay for the delays')
     await page.getByRole('button', { name: 'Write drafts' }).click()

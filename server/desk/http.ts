@@ -1,8 +1,9 @@
 import { createReadStream, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
+import { buildConnections } from './connections.ts'
 import { agentState, applyAgents, type AgentEnvironment } from './agents.ts'
-import type { Digest, Story } from './digest.ts'
+import { SEGMENT_WINDOW_HOURS, type Digest, type Story } from './digest.ts'
 import { SEGMENTS, type Segment } from './feeds.ts'
 import { approveDraft, type DeskService } from './service.ts'
 import { RETENTION_MS, type DigestRow, type Headline, type PublishTarget } from './store.ts'
@@ -69,6 +70,17 @@ export function createDeskServer({ service, staticDir, agents, onQuit, site }: D
         rows = SEGMENTS.map((s) => store.latestDigests().find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
       }
       return send(res, 200, { digests: rows.map(present) })
+    }
+    // Only the folder's own stored headlines: a topic page reads this, never another segment's rows.
+    if (method === 'GET' && path === '/api/desk/headlines') {
+      const segment = query.get('segment') ?? ''
+      if (!(SEGMENTS as readonly string[]).includes(segment)) return send(res, 400, { error: 'Unknown segment' })
+      const items = store.recentItems([segment as Segment], now - SEGMENT_WINDOW_HOURS[segment as Segment] * 3_600_000, 60)
+      return send(res, 200, { segment, headlines: items.map((i) => ({ title: i.title, source: i.source, link: i.link, publishedAt: i.publishedAt })) })
+    }
+    if (method === 'GET' && path === '/api/desk/connections') {
+      const rows = SEGMENTS.map((s) => store.latestDigests().find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
+      return send(res, 200, { connections: buildConnections(rows), topics: rows.map((r) => ({ segment: r.segment, stories: (r.digest as Digest).stories.length })) })
     }
     if (method === 'GET' && path === '/api/desk/dates') {
       const dates = [...new Set(store.digestTimes(now - RETENTION_MS).map((t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }))]

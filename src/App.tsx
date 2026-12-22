@@ -371,16 +371,16 @@ export function initializeRepositoryOnce(reference: { current: Promise<BriefRepo
 }
 
 export default function App() {
-  const [view, setView] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#/big-picture' ? 'big-picture' : 'brief'))
+  const [view, setView] = useState(() => (typeof window !== 'undefined' && window.location.hash.startsWith('#/big-picture') ? 'big-picture' : 'brief'))
   useEffect(() => {
-    const onHash = () => setView(window.location.hash === '#/big-picture' ? 'big-picture' : 'brief')
+    const onHash = () => setView(window.location.hash.startsWith('#/big-picture') ? 'big-picture' : 'brief')
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
   const storage = useMemo(browserStorage, [])
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences(storage))
   const [draft, setDraft] = useState(preferences)
-  const [showPreferences, setShowPreferences] = useState(() => typeof window !== 'undefined' && window.location.hash !== '#/big-picture' && !readItem(storage, ONBOARDED_KEY))
+  const [showPreferences, setShowPreferences] = useState(() => typeof window !== 'undefined' && !window.location.hash.startsWith('#/big-picture') && !readItem(storage, ONBOARDED_KEY))
   const [profileStorageBlocked, setProfileStorageBlocked] = useState(false)
   const [savingPreferences, setSavingPreferences] = useState(false)
   const [repositoryStorageBlocked, setRepositoryStorageBlocked] = useState(false)
@@ -543,7 +543,7 @@ export default function App() {
   const personalizedSynopsis = `${morningSynopsis} This ${preferences.briefingLength.toLowerCase()} ${preferences.analysisStyle.toLowerCase()} brief emphasizes ${focusTopics}. ${currentSourceHealth.some((source) => source.state === 'fallback') ? 'One or more selected public sources is using clearly labelled local sample fallback.' : 'Public sources are optional and local sample context is available offline.'}`
 
   return <div className="app-shell">
-    <aside className="rail" aria-label="Primary navigation"><a className="brand" href="#top" aria-label="Northstar Brief home"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>northstar</span></a><nav><a className={`nav-item${view === 'brief' ? ' active' : ''}`} href="#brief"><span className="nav-dot" />Morning brief</a><a className={`nav-item${view === 'big-picture' ? ' active' : ''}`} href="#/big-picture">Big picture</a><a className="nav-item" href="#markets">Markets</a><a className="nav-item" href="#technology">Technology</a><a className="nav-item" href="#world">World</a><a className="nav-item" href="#plan">Day plan</a></nav><div className="rail-footer"><button className="nav-item button-link" onClick={openPreferences}><Icon name="settings" size={16} />Preferences</button><p className="local-status"><span /> Local-first desk<br /><small>SQLite-backed article history</small></p></div></aside>
+    <aside className="rail" aria-label="Primary navigation"><a className="brand" href="#top" aria-label="Northstar Brief home"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>northstar</span></a><nav><a className={`nav-item${view === 'brief' ? ' active' : ''}`} href="#brief"><span className="nav-dot" />Morning brief</a><a className={`nav-item${view === 'big-picture' ? ' active' : ''}`} href="#/big-picture">Big picture</a><a className="nav-item" href="#/big-picture/business">Markets</a><a className="nav-item" href="#/big-picture/ai-and-tech">Technology</a><a className="nav-item" href="#/big-picture/world">World</a><a className="nav-item" href="#/big-picture/cybersecurity">Cybersecurity</a><a className="nav-item" href="#/big-picture/manufacturing">Manufacturing</a><a className="nav-item" href="#plan">Day plan</a></nav><div className="rail-footer"><button className="nav-item button-link" onClick={openPreferences}><Icon name="settings" size={16} />Preferences</button><p className="local-status"><span /> Local-first desk<br /><small>SQLite-backed article history</small></p></div></aside>
     {view === 'big-picture' ? <BigPicture /> : <main id="top">
       <header className="topbar"><div className="date-block"><p>Wednesday · September 3</p><span>YOUR {preferences.analysisStyle.toUpperCase()} DESK</span></div><label className="search-box"><Icon name="search" size={17} /><input name="history-search" ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search locally stored articles..." aria-label="Search locally stored briefing history" /><kbd>⌘ K</kbd></label><div className="top-actions"><button className="icon-button" onClick={() => setHistoryOpen(true)} aria-label="Open briefing history"><Icon name="history" /></button><button className="refresh-button" onClick={() => void refresh()} disabled={refreshing || repositoryState === 'unavailable'} aria-label={repositoryState === 'unavailable' ? 'Refresh unavailable because the local database could not start' : refreshing ? 'Refreshing selected sources' : 'Refresh latest selected sources'}><Icon name="refresh" /><span>{repositoryState === 'unavailable' ? 'Refresh unavailable' : refreshing ? 'Refreshing sources...' : 'Refresh latest'}</span></button></div></header>
       {query && <div className="search-feedback" role="status">Searching {articles.length} locally stored article{articles.length === 1 ? '' : 's'} · {matchingHistory.length} match{matchingHistory.length === 1 ? '' : 'es'} · no live answer is generated.</div>}

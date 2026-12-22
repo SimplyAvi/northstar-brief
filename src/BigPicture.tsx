@@ -1,10 +1,55 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  deskFetch, formatAmount, groupPlayers, LINKEDIN_COMPOSE_URL, PLAYER_KIND_LABELS, RECAP_TABS, SEGMENT_TABS, STANCES, wordCount, xIntentUrl,
-  TARGET_LABELS, type DeskDigest, type DeskDraft, type DeskPublishing, type DeskRecap, type DeskSettings, type DeskStatus, type DeskStory,
+  deskFetch, formatAmount, groupPlayers, LINKEDIN_COMPOSE_URL, PLAYER_KIND_LABELS, RECAP_TABS, SEGMENT_TABS, STANCES, TOPICS, BIG_PICTURE_BASE, topicLabel, wordCount, xIntentUrl,
+  TARGET_LABELS, type DeskCall, type DeskConnection, type DeskDigest, type DeskHeadline, type DeskDraft, type DeskPublishing, type DeskRecap, type DeskSettings, type DeskStatus, type DeskStory,
 } from './desk-api'
 
-type Tab = { kind: 'segment' | 'recap' | 'settings'; name: string }
+type Tab = { kind: 'segment' | 'recap' | 'settings' | 'connections'; name: string }
+
+const recapSlug = (name: string) => `recap-${name.toLowerCase()}`
+
+/** The page address names the page: a topic, a recap, Settings, or (at the bare address) how the topics connect. */
+export function routeFromHash(hash: string): Tab {
+  const slug = hash.replace(/^#\/big-picture\/?/, '')
+  const topic = TOPICS.find((t) => t.slug === slug)
+  if (topic) return { kind: 'segment', name: topic.segment }
+  const recap = RECAP_TABS.find((r) => recapSlug(r) === slug)
+  if (recap) return { kind: 'recap', name: recap }
+  if (slug === 'settings') return { kind: 'settings', name: 'Settings' }
+  return { kind: 'connections', name: 'Connections' }
+}
+const hrefOf = (tab: Tab) => tab.kind === 'segment' ? `${BIG_PICTURE_BASE}/${TOPICS.find((t) => t.segment === tab.name)!.slug}` : tab.kind === 'recap' ? `${BIG_PICTURE_BASE}/${recapSlug(tab.name)}` : tab.kind === 'settings' ? `${BIG_PICTURE_BASE}/settings` : BIG_PICTURE_BASE
+
+const VERDICT_LABELS: Record<DeskCall['verdict'], string> = { gains: 'Gains', pays: 'Pays', mixed: 'Mixed', neutral: 'Neutral' }
+function CallLine({ who, call }: { who: string; call?: DeskCall }) {
+  return call ? <p className={`bp-call bp-call-${call.verdict}`}><b>{who}: {VERDICT_LABELS[call.verdict]}</b> {call.reason}</p> : null
+}
+
+/** Folder headlines the topic page lists: only items stored from this topic's own feeds. */
+function Headlines({ segment }: { segment: string }) {
+  const [list, setList] = useState<DeskHeadline[] | null>(null)
+  useEffect(() => { let live = true; setList(null); deskFetch<{ headlines: DeskHeadline[] }>(`headlines?segment=${encodeURIComponent(segment)}`).then((r) => { if (live) setList(r.headlines) }).catch(() => { if (live) setList([]) }); return () => { live = false } }, [segment])
+  if (!list?.length) return null
+  return <section className="bp-headlines" aria-label={`${topicLabel(segment)} headlines`}><h3>{topicLabel(segment)} headlines <small>{list.length} from this folder</small></h3>
+    <ul>{list.slice(0, 12).map((h) => <li key={h.link}><a href={h.link} target="_blank" rel="noreferrer">{h.title}</a><small>{h.source}</small></li>)}</ul></section>
+}
+
+/** Topics around a circle; a line joins two topics whose digests name the same company, body, person or group. */
+function ConnectionsPage() {
+  const [data, setData] = useState<{ connections: DeskConnection[]; topics: Array<{ segment: string; stories: number }> } | null>(null)
+  useEffect(() => { deskFetch<{ connections: DeskConnection[]; topics: Array<{ segment: string; stories: number }> }>('connections').then(setData).catch(() => setData({ connections: [], topics: [] })) }, [])
+  if (!data) return null
+  if (!data.topics.length) return <p className="bp-none bp-empty">No digests yet, so there is nothing to connect. Press Refresh to build them.</p>
+  const at = (segment: string) => { const i = SEGMENT_TABS.indexOf(segment as never); const angle = (i / SEGMENT_TABS.length) * Math.PI * 2 - Math.PI / 2; return { x: 300 + Math.cos(angle) * 150, y: 215 + Math.sin(angle) * 160 } }
+  const widest = Math.max(1, ...data.connections.map((c) => c.shared.length))
+  return <section className="bp-connections" aria-label="How the topics connect">
+    <svg viewBox="0 0 600 430" role="img" aria-label={`Chart of ${data.connections.length} links between topics`}>
+      {data.connections.map((c) => { const p = at(c.a); const q = at(c.b); return <line key={`${c.a}|${c.b}`} data-link={`${c.a}|${c.b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="#d7ff69" strokeOpacity={0.25 + 0.6 * (c.shared.length / widest)} strokeWidth={1 + 5 * (c.shared.length / widest)} /> })}
+      {SEGMENT_TABS.map((s) => { const p = at(s); return <a key={s} href={hrefOf({ kind: 'segment', name: s })}><circle cx={p.x} cy={p.y} r="7" fill="#d7ff69" /><text x={p.x + (p.x > 310 ? 14 : p.x < 290 ? -14 : 0)} y={p.y + (Math.abs(p.x - 300) < 10 ? (p.y > 215 ? 24 : -14) : 4)} textAnchor={p.x > 310 ? 'start' : p.x < 290 ? 'end' : 'middle'} fill="#e8eaf0" fontSize="12">{topicLabel(s)}</text></a> })}
+    </svg>
+    <ul className="bp-links" aria-label="Shared players">{data.connections.length ? data.connections.map((c) => <li key={`${c.a}|${c.b}`}><strong>{topicLabel(c.a)} ↔ {topicLabel(c.b)}</strong><span>{c.shared.map((p) => p.name).join(', ')}</span></li>) : <li>No topic shares a player yet.</li>}</ul>
+  </section>
+}
 
 const time = (value: number) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value))
 
@@ -22,6 +67,7 @@ function StoryCard({ story }: { story: DeskStory }) {
     <p className="bp-label">The players</p>
     <div className="bp-players">{groupPlayers(story.players).map(([kind, list]) => <div key={kind}><strong>{PLAYER_KIND_LABELS[kind] ?? kind}</strong><ul>{list.map((p) => <li key={p.name}>{p.name}<small>{p.role}</small></li>)}</ul></div>)}</div>
     {story.money.length ? <><p className="bp-label">Where the money goes</p><ul className="bp-money">{story.money.map((m, i) => <li key={i}><span>{m.from}</span><b aria-hidden="true">→</b><span>{m.to}</span><em>{formatAmount(m.amount_usd)}</em><small>{m.for}</small></li>)}</ul></> : null}
+    <CallLine who="Common worker" call={story.worker_call} /><CallLine who="Wealthy and investors" call={story.wealthy_call} />
     <div className="bp-columns"><ProsCons title="Common worker" {...story.worker} /><ProsCons title="Wealthy and investors" {...story.wealthy} /></div>
     <p className="bp-label">What it means</p><p>{story.what_it_means}</p>
     <p className="bp-label">Sources</p><ul className="bp-sources">{story.links.map((l) => <li key={l.link}><a href={l.link} target="_blank" rel="noreferrer">{l.title}</a><small>{l.source}</small></li>)}</ul>
@@ -147,7 +193,8 @@ function SettingsTab({ status, onChange }: { status: DeskStatus | null; onChange
 }
 
 export default function BigPicture() {
-  const [tab, setTab] = useState<Tab>({ kind: 'segment', name: 'News' })
+  const [tab, setTab] = useState<Tab>(() => routeFromHash(window.location.hash))
+  useEffect(() => { const onHash = () => { setTab(routeFromHash(window.location.hash)); setStoryIndex(0) }; window.addEventListener('hashchange', onHash); return () => window.removeEventListener('hashchange', onHash) }, [])
   const [digests, setDigests] = useState<DeskDigest[]>([])
   const [recaps, setRecaps] = useState<{ weekly: boolean; recaps: DeskRecap[] }>({ weekly: false, recaps: [] })
   const [status, setStatus] = useState<DeskStatus | null>(null)
@@ -180,7 +227,6 @@ export default function BigPicture() {
     setError('')
     try { await deskFetch('refresh', { method: 'POST', body: segment ? { segment } : {} }); await load(date) } catch (e) { setError(e instanceof Error ? e.message : 'Refresh failed') }
   }
-  const select = (next: Tab) => { setTab(next); setStoryIndex(0) }
 
   const digest = tab.kind === 'segment' ? digests.find((d) => d.segment === tab.name) : undefined
   const recap = tab.kind === 'recap' ? recaps.recaps.find((r) => r.name === tab.name) : undefined
@@ -204,16 +250,17 @@ export default function BigPicture() {
     {error ? <p className="bp-warning" role="alert">{error}</p> : null}
     {job?.errors.length ? <p className="bp-warning" role="status">{job.errors.join(' · ')}</p> : null}
     {status?.site?.error ? <p className="bp-warning" role="status">{status.site.error}</p> : null}
-    <nav className="bp-tabs" aria-label="Segments and recaps">
-      <div role="group" aria-label="Segments">{SEGMENT_TABS.map((s) => <button key={s} className={`chip${tab.kind === 'segment' && tab.name === s ? ' active' : ''}`} aria-pressed={tab.kind === 'segment' && tab.name === s} onClick={() => select({ kind: 'segment', name: s })}>{s}</button>)}</div>
-      <div role="group" aria-label="Recaps">{RECAP_TABS.map((r) => <button key={r} className={`chip${tab.kind === 'recap' && tab.name === r ? ' active' : ''}`} aria-pressed={tab.kind === 'recap' && tab.name === r} onClick={() => select({ kind: 'recap', name: r })}>{r} recap</button>)}<button className={`chip${tab.kind === 'settings' ? ' active' : ''}`} aria-pressed={tab.kind === 'settings'} onClick={() => select({ kind: 'settings', name: 'Settings' })}>Settings</button></div>
+    <nav className="bp-tabs" aria-label="Topics and recaps">
+      <div role="group" aria-label="Topics">{TOPICS.map((t) => { const here = tab.kind === 'segment' && tab.name === t.segment; return <a key={t.slug} className={`chip${here ? ' active' : ''}`} aria-current={here ? 'page' : undefined} href={hrefOf({ kind: 'segment', name: t.segment })}>{t.label}</a> })}</div>
+      <div role="group" aria-label="Recaps and tools">{RECAP_TABS.map((r) => { const here = tab.kind === 'recap' && tab.name === r; return <a key={r} className={`chip${here ? ' active' : ''}`} aria-current={here ? 'page' : undefined} href={hrefOf({ kind: 'recap', name: r })}>{r} recap</a> })}<a className={`chip${tab.kind === 'connections' ? ' active' : ''}`} aria-current={tab.kind === 'connections' ? 'page' : undefined} href={hrefOf({ kind: 'connections', name: '' })}>How topics connect</a><a className={`chip${tab.kind === 'settings' ? ' active' : ''}`} aria-current={tab.kind === 'settings' ? 'page' : undefined} href={hrefOf({ kind: 'settings', name: '' })}>Settings</a></div>
     </nav>
-    {tab.kind === 'settings' ? <SettingsTab status={status} onChange={() => void load(date)} /> : <>
+    {tab.kind === 'settings' ? <SettingsTab status={status} onChange={() => void load(date)} /> : tab.kind === 'connections' ? <ConnectionsPage /> : <>
       {digest || recap ? <div className="bp-line"><p>{bigPicture}</p><button className="secondary-button compact" onClick={listen}>{speaking ? 'Stop' : 'Listen'}</button>{digest ? <small>Updated {time(digest.generatedAt)}</small> : null}{tab.kind === 'segment' ? <button className="text-button" onClick={() => void refresh(tab.name)} disabled={!!job?.running}>Refresh this segment</button> : null}</div> : null}
+      {tab.kind === 'segment' ? <Headlines segment={tab.name} /> : null}
       {stories.length ? <div className="bp-body">
         <ol className="bp-list" aria-label="Stories">{stories.map((s, i) => <li key={`${s.digestId}-${s.index}`}><button className={i === storyIndex ? 'active' : ''} aria-current={i === storyIndex} onClick={() => setStoryIndex(i)}><span>{s.segment ?? tab.name}</span>{s.title}</button></li>)}</ol>
         <div>{story ? <><StoryCard story={story} /><DraftPanel story={story} digestId={story.digestId!} onError={setError} /></> : null}</div>
-      </div> : <p className="bp-none bp-empty">{offline ? '' : `No ${tab.name} digest yet. Press Refresh to collect feeds and summarize them with ${status?.model ?? 'the local model'}.`}</p>}
+      </div> : <p className="bp-none bp-empty">{offline ? '' : `No ${topicLabel(tab.name)} digest yet. Press Refresh to collect feeds and summarize them with ${status?.model ?? 'the local model'}.`}</p>}
     </>}
   </main>
 }
