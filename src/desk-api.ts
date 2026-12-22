@@ -24,7 +24,7 @@ export interface DeskStatus { job: { running: boolean; step: string; errors: str
 export interface DeskSettings { voiceSamples: string[]; model: { baseUrl: string; model: string }; feeds: Array<{ id: string; name: string; url: string; segment: string; custom?: boolean }>; agents: { site: boolean; schedule: boolean } }
 
 export async function deskFetch<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  const response = await fetch(`/api/desk/${path}`, { method: init?.method ?? 'GET', headers: init?.body ? { 'Content-Type': 'application/json' } : undefined, body: init?.body ? JSON.stringify(init.body) : undefined })
+  const response = await fetch(`/api/desk/${path}`, { method: init?.method ?? 'GET', headers: init?.method && init.method !== 'GET' ? { 'Content-Type': 'application/json' } : undefined, body: init?.body ? JSON.stringify(init.body) : undefined })
   const data = (await response.json()) as T & { error?: string }
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`)
   return data

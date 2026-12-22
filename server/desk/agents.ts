@@ -8,6 +8,8 @@ export const SCHEDULE_LABEL = 'com.northstar-brief.schedule'
 export const SCHEDULE_HOURS = [6, 12, 18]
 
 export interface AgentEnvironment {
+  siteLabel?: string
+  scheduleLabel?: string
   launchAgentsDir: string
   logsDir: string
   nodePath: string
@@ -29,15 +31,18 @@ export function defaultEnvironment(projectDir: string, port: number): AgentEnvir
   }
 }
 
+const siteLabel = (env: AgentEnvironment) => env.siteLabel ?? SITE_LABEL
+const scheduleLabel = (env: AgentEnvironment) => env.scheduleLabel ?? SCHEDULE_LABEL
 const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 export function sitePlist(env: AgentEnvironment): string {
-  return plist(SITE_LABEL, [env.nodePath, join(env.projectDir, 'server/desk/main.ts'), 'serve'], env, '<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>')
+  // Restart only after a crash: Stop the site now exits cleanly and must stay stopped.
+  return plist(siteLabel(env), [env.nodePath, join(env.projectDir, 'server/desk/main.ts'), 'serve'], env, '<key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>')
 }
 
 export function schedulePlist(env: AgentEnvironment): string {
   const times = SCHEDULE_HOURS.map((hour) => `<dict><key>Hour</key><integer>${hour}</integer><key>Minute</key><integer>0</integer></dict>`).join('')
-  return plist(SCHEDULE_LABEL, [env.nodePath, join(env.projectDir, 'server/desk/main.ts'), 'digest'], env, `<key>StartCalendarInterval</key><array>${times}</array>`)
+  return plist(scheduleLabel(env), [env.nodePath, join(env.projectDir, 'server/desk/main.ts'), 'digest'], env, `<key>StartCalendarInterval</key><array>${times}</array>`)
 }
 
 function plist(label: string, args: string[], env: AgentEnvironment, extra: string): string {
@@ -59,32 +64,49 @@ ${extra}
 export interface AgentState { site: boolean; schedule: boolean }
 
 export function agentState(env: AgentEnvironment): AgentState {
-  return { site: existsSync(join(env.launchAgentsDir, `${SITE_LABEL}.plist`)), schedule: existsSync(join(env.launchAgentsDir, `${SCHEDULE_LABEL}.plist`)) }
+  return { site: existsSync(join(env.launchAgentsDir, `${siteLabel(env)}.plist`)), schedule: existsSync(join(env.launchAgentsDir, `${scheduleLabel(env)}.plist`)) }
 }
 
-async function setAgent(env: AgentEnvironment, label: string, content: string, enabled: boolean): Promise<string | null> {
+const domain = (env: AgentEnvironment) => `gui/${env.uid}`
+
+function writePlist(env: AgentEnvironment, label: string, content: string) {
+  mkdirSync(env.launchAgentsDir, { recursive: true })
+  mkdirSync(env.logsDir, { recursive: true })
+  writeFileSync(join(env.launchAgentsDir, `${label}.plist`), content)
+}
+
+function removePlist(env: AgentEnvironment, label: string) {
   const file = join(env.launchAgentsDir, `${label}.plist`)
-  const domain = `gui/${env.uid}`
-  if (enabled) {
-    mkdirSync(env.launchAgentsDir, { recursive: true })
-    mkdirSync(env.logsDir, { recursive: true })
-    writeFileSync(file, content)
-    await env.launchctl(['bootout', `${domain}/${label}`])
-    const result = await env.launchctl(['bootstrap', domain, file])
-    return result.ok ? null : `launchctl could not start ${label}: ${result.output}`
-  }
   if (existsSync(file)) unlinkSync(file)
-  // The running process is not stopped here: stopping the site agent would end the page that is answering this request.
-  if (label === SCHEDULE_LABEL) await env.launchctl(['bootout', `${domain}/${label}`])
-  return null
 }
 
+async function setSchedule(env: AgentEnvironment, on: boolean): Promise<string | null> {
+  const label = scheduleLabel(env)
+  if (!on) { removePlist(env, label); await env.launchctl(['bootout', `${domain(env)}/${label}`]); return null }
+  writePlist(env, label, schedulePlist(env))
+  await env.launchctl(['bootout', `${domain(env)}/${label}`])
+  const result = await env.launchctl(['bootstrap', domain(env), join(env.launchAgentsDir, `${label}.plist`)])
+  return result.ok ? null : `launchctl could not start ${label}: ${result.output}`
+}
+
+/**
+ * Turning the site on never boots out a loaded site job: when this page is served by that job, bootout would end the
+ * process answering the request. Turning it off removes the login plist only; Stop the site now ends the running process.
+ */
+async function setSite(env: AgentEnvironment, on: boolean): Promise<string | null> {
+  const label = siteLabel(env)
+  if (!on) { removePlist(env, label); return null }
+  writePlist(env, label, sitePlist(env))
+  if ((await env.launchctl(['print', `${domain(env)}/${label}`])).ok) return null
+  const result = await env.launchctl(['bootstrap', domain(env), join(env.launchAgentsDir, `${label}.plist`)])
+  return result.ok ? null : `launchctl could not start ${label}: ${result.output}`
+}
+
+/** Applies only the switches that changed, so toggling one agent never touches the other. */
 export async function applyAgents(env: AgentEnvironment, wanted: AgentState): Promise<string[]> {
-  const errors = [
-    await setAgent(env, SCHEDULE_LABEL, schedulePlist(env), wanted.schedule),
-    await setAgent(env, SITE_LABEL, sitePlist(env), wanted.site),
-  ]
+  const current = agentState(env)
+  const errors: Array<string | null> = []
+  if (wanted.schedule !== current.schedule) errors.push(await setSchedule(env, wanted.schedule))
+  if (wanted.site !== current.site) errors.push(await setSite(env, wanted.site))
   return errors.filter((e): e is string => !!e)
 }
-
-export const stopSiteAgent = (env: AgentEnvironment) => env.launchctl(['bootout', `gui/${env.uid}/${SITE_LABEL}`])

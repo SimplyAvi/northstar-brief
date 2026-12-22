@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { bundledFeeds } from './feeds.ts'
 import { savedFeedFetcher } from './fixtures.ts'
 import { recordedModel, seedRecordedDigests } from './seed.ts'
+import { runAllDigests, type Digest } from './digest.ts'
+import { recordedRun } from './fixtures.ts'
 import { DeskService } from './service.ts'
 import { DeskStore } from './store.ts'
 
@@ -28,8 +30,25 @@ describe('desk service', () => {
     const { weekly, recaps } = service.recaps()
     expect(weekly).toBe(false)
     expect(recaps.map((r) => r.name)).toEqual(['Tech', 'Finance', 'Manufacturing'])
-    for (const recap of recaps) expect(recap.stories.length).toBeGreaterThan(0), expect(recap.stories.length).toBeLessThanOrEqual(3)
+    for (const recap of recaps) {
+      expect(recap.stories.length).toBeGreaterThan(0)
+      expect(recap.stories.length).toBeLessThanOrEqual(3)
+    }
     expect(recaps[1].stories.every((s) => ['Business and markets', 'Jobs and economy'].includes(s.segment))).toBe(true)
+  })
+
+  it('puts a story the model tagged manufacturing in another segment into the Manufacturing recap, and leaves untagged ones out', async () => {
+    const store = new DeskStore(':memory:')
+    const run = recordedRun()
+    const tagged = JSON.parse(JSON.stringify(run.segments['Business and markets'].digest)) as Digest
+    tagged.stories[0].manufacturing = true
+    tagged.stories[0].title = 'Tagged factory story'
+    const model = { model: 'm', completeJson: async (messages: { content: string }[]) => (/Segment: Business and markets/.test(messages[1].content) ? tagged : run.segments.Startups.digest) }
+    const feed = bundledFeeds('http://127.0.0.1:1200')
+    for (const segment of ['Business and markets', 'Startups'] as const) store.saveItems(feed.find((f) => f.segment === segment)!, run.segments[segment].input.map((h) => ({ id: h.link, title: h.title, link: h.link, snippet: h.desc, publishedAt: NOW - h.age_h * 3_600_000 })), NOW)
+    await runAllDigests(store, model, { now: NOW })
+    const names = new DeskService({ store, rsshub: '', now: () => NOW + 3_600_000 }).recaps().recaps.find((r) => r.name === 'Manufacturing')!.stories.map((s) => s.story.title)
+    expect(names).toEqual(['Tagged factory story'])
   })
 
   it('switches to a seven-day recap on Fridays', async () => {
@@ -48,11 +67,14 @@ describe('desk service', () => {
   it('saves a draft with its status and the voice samples it was written from', async () => {
     const store = new DeskStore(':memory:')
     await seedRecordedDigests(store, NOW)
-    const service = new DeskService({ store, rsshub: '', model: recordedModel })
-    service.setVoiceSamples(['One', ' ', 'Two'])
-    expect(service.voiceSamples()).toEqual(['One', 'Two'])
+    const prompts: string[] = []
+    const service = new DeskService({ store, rsshub: '', model: { model: 'm', completeJson: async (messages, name, schema) => { prompts.push(messages[1].content); return recordedModel.completeJson(messages, name, schema) } } })
+    service.setVoiceSamples(['Short and blunt about wages.', ' ', 'Another past post.'])
+    expect(service.voiceSamples()).toEqual(['Short and blunt about wages.', 'Another past post.'])
     const draft = await service.draft(store.latestDigests().find((d) => d.segment === 'Manufacturing')!.id, 0, 'explain', 'Investment money is flowing into reshoring')
+    expect(prompts[0]).toContain('> Short and blunt about wages.')
     expect(draft.status).toBe('draft')
-    expect(store.updateDraft(draft.id, { status: 'opened-x' }, NOW)?.status).toBe('opened-x')
+    store.updateDraft(draft.id, { status: 'opened-x' }, NOW)
+    expect(store.listDrafts().find((d) => d.id === draft.id)?.status).toBe('opened-x')
   })
 })

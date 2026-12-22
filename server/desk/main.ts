@@ -20,6 +20,8 @@ function createService() {
 async function serve() {
   const service = createService()
   const server = createDeskServer({ service, staticDir: join(projectDir, 'dist'), agents: defaultEnvironment(projectDir, DESK_PORT), onQuit: () => process.exit(0) })
+  // Exit cleanly when the port is taken so the login agent does not restart in a loop beside npm run desk.
+  server.on('error', (error: NodeJS.ErrnoException) => { console.error(error.message); process.exit(error.code === 'EADDRINUSE' ? 0 : 1) })
   server.listen(DESK_PORT, '127.0.0.1', () => console.log(`Big picture desk on http://127.0.0.1:${DESK_PORT}`))
   service.startCollecting()
 }

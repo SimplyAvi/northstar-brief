@@ -8,8 +8,6 @@ export const RECAPS = {
 } as const
 export type RecapName = keyof typeof RECAPS
 
-const MANUFACTURING_WORDS = /\b(manufactur\w*|factory|factories|plant|reshor\w*|supply chain|steel|tariffs?|industrial|semiconductor|fab)\b/i
-
 export interface RecapStory { story: Story; segment: string; digestId: number; storyIndex: number; headlines: Headline[]; generatedAt: number }
 
 const score = (story: Story) => story.sources.length * 2 + story.money.filter((m) => m.amount_usd !== null).length + story.players.length * 0.1
@@ -21,7 +19,7 @@ export function buildRecap(name: RecapName, digests: DigestRow[], limit = 3): Re
   for (const row of digests) {
     const digest = row.digest as Digest
     digest.stories.forEach((story, storyIndex) => {
-      const inSector = members.includes(row.segment) || (name === 'Manufacturing' && MANUFACTURING_WORDS.test(`${story.title} ${story.what_happened}`))
+      const inSector = members.includes(row.segment) || (name === 'Manufacturing' && story.manufacturing === true)
       if (inSector) candidates.push({ story, segment: row.segment, digestId: row.id, storyIndex, headlines: row.headlines, generatedAt: row.generatedAt })
     })
   }

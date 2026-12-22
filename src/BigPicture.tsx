@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   deskFetch, formatAmount, groupPlayers, LINKEDIN_COMPOSE_URL, PLAYER_KIND_LABELS, RECAP_TABS, SEGMENT_TABS, STANCES, wordCount, xIntentUrl,
   type DeskDigest, type DeskDraft, type DeskRecap, type DeskSettings, type DeskStatus, type DeskStory,
@@ -104,7 +104,6 @@ export default function BigPicture() {
   const [error, setError] = useState('')
   const [offline, setOffline] = useState(false)
   const [speaking, setSpeaking] = useState(false)
-  const wasRunning = useRef(false)
 
   const load = useCallback(async (forDate: string) => {
     try {
@@ -115,12 +114,13 @@ export default function BigPicture() {
     } catch { setOffline(true) }
   }, [])
   useEffect(() => { void load(date) }, [load, date])
+  const running = !!status?.job.running
   useEffect(() => {
-    if (!status?.job.running && !wasRunning.current) return
-    wasRunning.current = !!status?.job.running
+    if (!running) return
     const timer = setInterval(() => void load(date), 3000)
-    return () => clearInterval(timer)
-  }, [status?.job.running, load, date])
+    // One last load when the job ends, so the finished digests appear without further polling.
+    return () => { clearInterval(timer); void load(date) }
+  }, [running, load, date])
   useEffect(() => () => { window.speechSynthesis?.cancel() }, [])
 
   const refresh = async (segment?: string) => {

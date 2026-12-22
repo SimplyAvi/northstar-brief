@@ -1,7 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
-import { agentState, applyAgents, stopSiteAgent, type AgentEnvironment } from './agents.ts'
+import { agentState, applyAgents, type AgentEnvironment } from './agents.ts'
 import type { Digest, Story } from './digest.ts'
 import { SEGMENTS, type Segment } from './feeds.ts'
 import type { DeskService } from './service.ts'
@@ -86,12 +86,11 @@ export function createDeskServer({ service, staticDir, agents, onQuit }: DeskSer
     if (method === 'POST' && path === '/api/desk/agents') {
       const body = await readJson(req)
       const errors = await applyAgents(agents, { site: !!body.site, schedule: !!body.schedule })
-      return send(res, errors.length ? 500 : 200, { agents: agentState(agents), errors })
+      return send(res, errors.length ? 500 : 200, { agents: agentState(agents), errors, ...(errors.length ? { error: errors.join(' ') } : {}) })
     }
     if (method === 'POST' && path === '/api/desk/quit') {
       send(res, 200, { ok: true })
-      if (onQuit) setTimeout(onQuit, 100)
-      else void stopSiteAgent(agents)
+      setTimeout(onQuit ?? (() => process.exit(0)), 100)
       return
     }
     if (method === 'POST' && path === '/api/desk/drafts') {
@@ -121,6 +120,10 @@ export function createDeskServer({ service, staticDir, agents, onQuit }: DeskSer
   return createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost')
     if (url.pathname.startsWith('/api/desk/')) {
+      // A web page the person visits can send simple cross-site POSTs and rebind its own name to 127.0.0.1; both are refused here.
+      const host = (req.headers.host ?? '').replace(/:\d+$/, '')
+      if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host' })
+      if (req.method !== 'GET' && !(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, { error: 'JSON requests only' })
       route(req, res, url.pathname, url.searchParams).catch((error) => { if (!res.headersSent) send(res, 400, { error: error instanceof Error ? error.message : 'Bad request' }) })
       return
     }
