@@ -39,10 +39,11 @@ describe('validating recorded qwen3.8:27b output for Manufacturing', () => {
 
   it('drops every flow the model gave without an amount, such as an export rule', () => {
     const raw = JSON.parse(JSON.stringify(manufacturing.digest)) as Digest
-    raw.stories[0].money.push({ from: 'Congress', to: 'Nvidia', amount_usd: null, for: 'export rules' })
+    raw.stories[0].money.push({ from: 'Pentagon', to: 'Atomic Industries', amount_usd: null, for: 'loan terms' })
     const checked = validateDigest(raw, headlines)
     expect(checked.stories.flatMap((s) => s.money).every((m) => typeof m.amount_usd === 'number')).toBe(true)
-    expect(checked.stories[0].money.map((m) => m.from)).not.toContain('Congress')
+    expect(checked.stories[0].money.map((m) => m.for)).not.toContain('loan terms')
+    expect(headlines[raw.stories[0].sources.find((i) => /Atomic/.test(headlines[i].title))!].title).toMatch(/Pentagon/)
   })
 
   it('drops citations to headlines that do not exist and a story left with no source', () => {

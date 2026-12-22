@@ -26,7 +26,8 @@ async function serve() {
     if (error.code !== 'EADDRINUSE') { console.error(error.message); process.exit(1) }
     setTimeout(listen, 3000)
   })
-  const listen = () => server.listen(DESK_PORT, '127.0.0.1', () => { console.log(`Big picture desk on http://127.0.0.1:${DESK_PORT}`); if (process.env.DESK_COLLECT !== 'off') service.startCollecting() })
+  server.once('listening', () => { console.log(`Big picture desk on http://127.0.0.1:${DESK_PORT}`); if (process.env.DESK_COLLECT !== 'off') service.startCollecting() })
+  const listen = () => server.listen(DESK_PORT, '127.0.0.1')
   listen()
 }
 
