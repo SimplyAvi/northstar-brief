@@ -27,13 +27,14 @@ function CallLine({ who, call }: { who: string; call?: DeskCall }) {
 
 /** Every headline stored from this topic's own feeds; `version` changes when a refresh finishes so the list reloads in place. */
 function Headlines({ segment, date, version }: { segment: string; date: string; version: unknown }) {
-  const [data, setData] = useState<{ headlines: DeskHeadline[]; cap: number } | null>(null)
+  const [data, setData] = useState<{ segment: string; date: string; headlines: DeskHeadline[]; cap: number } | null>(null)
   useEffect(() => {
     let live = true
-    deskFetch<{ headlines: DeskHeadline[]; cap: number }>(`headlines?segment=${encodeURIComponent(segment)}${date ? `&date=${date}` : ''}`).then((r) => { if (live) setData(r) }).catch(() => { if (live) setData(null) })
+    deskFetch<{ headlines: DeskHeadline[]; cap: number }>(`headlines?segment=${encodeURIComponent(segment)}${date ? `&date=${date}` : ''}`).then((r) => { if (live) setData({ ...r, segment, date }) }).catch(() => { if (live) setData(null) })
     return () => { live = false }
   }, [segment, date, version])
-  if (!data?.headlines.length) return null
+  // A refresh keeps the old list in place until the new one arrives, but another topic or day never shows the previous one.
+  if (!data || data.segment !== segment || data.date !== date || !data.headlines.length) return null
   const { headlines, cap } = data
   return <section className="bp-headlines" aria-label={`${topicLabel(segment)} headlines`}><h3>{topicLabel(segment)} headlines <small>{headlines.length >= cap && !date ? `latest ${cap} from this folder` : `${headlines.length} from this folder`}</small></h3>
     <ul>{headlines.map((h) => <li key={h.link}><a href={h.link} target="_blank" rel="noreferrer">{h.title}</a><small>{h.source}</small></li>)}</ul></section>

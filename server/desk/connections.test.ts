@@ -26,11 +26,8 @@ describe('topic connections from the recorded run', async () => {
   it('lists the stories on each side that name a shared player', () => {
     const link = connections.find((c) => c.a === 'AI and tech' && c.b === 'Startups')!
     const openai = link.shared.find((p) => p.name === 'OpenAI')!
-    expect(openai.a.length).toBeGreaterThan(0)
-    expect(openai.b.length).toBeGreaterThan(0)
-    const titles = (segment: string) => (store.latestDigests().find((r) => r.segment === segment)!.digest as Digest).stories.filter((st) => st.players.some((p) => p.name === 'OpenAI')).map((st) => st.title)
-    expect(openai.a).toEqual(titles('AI and tech'))
-    expect(openai.b).toEqual(titles('Startups'))
+    expect(openai.a).toEqual(['AI labs release new models and face safety issues'])
+    expect(openai.b).toEqual(['AI Safety Limits and Cybersecurity'])
   })
 
   it('does not link topics that share no player', () => {
