@@ -29,12 +29,20 @@ describe('validating recorded qwen3.8:27b output for Manufacturing', () => {
     expect(amountStated(1_630_000_000, [headlines[0]])).toBe(true)
   })
 
-  it('drops an amount that no cited headline states, leaving the flow as amount not stated', () => {
+  it('drops a money flow whose amount no cited headline states', () => {
     const invented = JSON.parse(JSON.stringify(manufacturing.digest)) as Digest
     invented.stories[0].money[0].amount_usd = 9_900_000_000
     const checked = validateDigest(invented, headlines)
-    const flow = checked.stories[0].money.find((m) => m.from === 'DuPont')
-    expect(flow?.amount_usd).toBeNull()
+    expect(checked.stories[0].money.find((m) => m.from === 'DuPont')).toBeUndefined()
+    expect(checked.stories[0].money.find((m) => m.from === 'US Steel')?.amount_usd).toBe(475_000_000)
+  })
+
+  it('drops every flow the model gave without an amount, such as an export rule', () => {
+    const raw = JSON.parse(JSON.stringify(manufacturing.digest)) as Digest
+    raw.stories[0].money.push({ from: 'Congress', to: 'Nvidia', amount_usd: null, for: 'export rules' })
+    const checked = validateDigest(raw, headlines)
+    expect(checked.stories.flatMap((s) => s.money).every((m) => typeof m.amount_usd === 'number')).toBe(true)
+    expect(checked.stories[0].money.map((m) => m.from)).not.toContain('Congress')
   })
 
   it('drops citations to headlines that do not exist and a story left with no source', () => {

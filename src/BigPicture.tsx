@@ -147,7 +147,7 @@ export default function BigPicture() {
     <header className="bp-top"><div><p className="eyebrow">Local digest · {status?.model ?? 'model offline'}</p><h1>Big picture</h1><p className="bp-intro">Who the players are, where the money goes, and what each story means for a common worker and for the wealthy.</p></div>
       <div className="bp-actions">{dates.length ? <label className="field bp-date"><span>Past digests</span><select name="past-date" value={date} onChange={(e) => setDate(e.target.value)}><option value="">Latest</option>{dates.map((d) => <option key={d}>{d}</option>)}</select></label> : null}
         <button className="refresh-button" onClick={() => void refresh()} disabled={!!job?.running || offline}>{job?.running ? job.step : 'Refresh'}</button></div></header>
-    {offline ? <p className="bp-warning" role="alert">The desk server is not running. Turn on Site at login in Settings once it runs, or start it with npm run desk.</p> : null}
+    {offline ? <p className="bp-warning" role="alert">The desk server is not running. It starts at login once Site at login is on in Settings.</p> : null}
     {error ? <p className="bp-warning" role="alert">{error}</p> : null}
     {job?.errors.length ? <p className="bp-warning" role="status">{job.errors.join(' · ')}</p> : null}
     <nav className="bp-tabs" aria-label="Segments and recaps">

@@ -8,7 +8,7 @@ export interface DeskStory {
   title: string
   what_happened: string
   players: Array<{ name: string; kind: string; role: string }>
-  money: Array<{ from: string; to: string; amount_usd: number | null; for: string }>
+  money: Array<{ from: string; to: string; amount_usd: number; for: string }>
   worker: { pros: string[]; cons: string[] }
   wealthy: { pros: string[]; cons: string[] }
   what_it_means: string
@@ -34,8 +34,7 @@ export const xIntentUrl = (text: string) => `https://x.com/intent/tweet?text=${e
 export const LINKEDIN_COMPOSE_URL = 'https://www.linkedin.com/feed/?shareActive=true'
 export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 
-export function formatAmount(amount: number | null): string {
-  if (amount === null) return 'amount not stated'
+export function formatAmount(amount: number): string {
   const units: Array<[number, string]> = [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']]
   for (const [size, name] of units) if (amount >= size) return `$${Number((amount / size).toFixed(2))} ${name}`
   return `$${amount.toLocaleString('en-US')}`

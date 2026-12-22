@@ -95,15 +95,10 @@ const EMPTY_PRO_CON = /^\s*(none|n\/a|nothing|no\b.*\b(stated|mentioned|provided
 const cleanList = (list: unknown): string[] =>
   Array.isArray(list) ? list.filter((s): s is string => typeof s === 'string' && s.trim().length > 3 && !EMPTY_PRO_CON.test(s)).map((s) => s.trim()) : []
 
-function mentioned(name: string, cited: Headline[]): boolean {
-  const token = name.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2)[0]
-  return !!token && cited.some((h) => `${h.title} ${h.snippet}`.toLowerCase().includes(token))
-}
-
 /**
  * Turns raw model output into a digest that can be shown. Citations to no headline are dropped, a story with no
- * citation is dropped, a money amount stays only when a cited headline states it (a flow whose amount is not found
- * stays as "amount not stated" only when both parties appear in a cited headline), and empty pros or cons are removed.
+ * citation is dropped, a money flow stays only when a cited headline states its dollar amount, and empty pros or cons
+ * are removed.
  */
 export function validateDigest(raw: unknown, headlines: Headline[]): Digest {
   const input = (raw ?? {}) as Partial<Digest>
@@ -115,9 +110,8 @@ export function validateDigest(raw: unknown, headlines: Headline[]): Digest {
     const money: Story['money'] = []
     for (const flow of Array.isArray(candidate.money) ? candidate.money : []) {
       if (typeof flow?.from !== 'string' || typeof flow?.to !== 'string') continue
-      const amount = typeof flow.amount_usd === 'number' && amountStated(flow.amount_usd, cited) ? flow.amount_usd : null
-      if (amount === null && !(mentioned(flow.from, cited) && mentioned(flow.to, cited))) continue
-      money.push({ from: flow.from, to: flow.to, amount_usd: amount, for: typeof flow.for === 'string' ? flow.for : '' })
+      if (typeof flow.amount_usd !== 'number' || !amountStated(flow.amount_usd, cited)) continue
+      money.push({ from: flow.from, to: flow.to, amount_usd: flow.amount_usd, for: typeof flow.for === 'string' ? flow.for : '' })
     }
     stories.push({
       title: candidate.title,
