@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>News by topic: X accounts via local RSSHub, plus free official feeds</title>
+  </head>
+  <body>
+    <outline text="Finance and markets" title="Finance and markets">
+      <outline type="rss" text="Bloomberg Business (X)" title="Bloomberg Business (X)" xmlUrl="http://localhost:1200/twitter/user/business" htmlUrl="https://x.com/business"/>
+      <outline type="rss" text="Financial Times (X)" title="Financial Times (X)" xmlUrl="http://localhost:1200/twitter/user/FT" htmlUrl="https://x.com/FT"/>
+      <outline type="rss" text="Wall Street Journal (X)" title="Wall Street Journal (X)" xmlUrl="http://localhost:1200/twitter/user/WSJ" htmlUrl="https://x.com/WSJ"/>
+      <outline type="rss" text="CNBC (X)" title="CNBC (X)" xmlUrl="http://localhost:1200/twitter/user/CNBC" htmlUrl="https://x.com/CNBC"/>
+      <outline type="rss" text="Federal Reserve press releases" title="Federal Reserve press releases" xmlUrl="https://www.federalreserve.gov/feeds/press_all.xml" htmlUrl="https://www.federalreserve.gov/newsevents/pressreleases.htm"/>
+      <outline type="rss" text="BBC Business" title="BBC Business" xmlUrl="https://feeds.bbci.co.uk/news/business/rss.xml" htmlUrl="https://www.bbc.com/news/business"/>
+      <outline type="rss" text="New York Times Business" title="New York Times Business" xmlUrl="https://rss.nytimes.com/services/xml/rss/nyt/Business.xml" htmlUrl="https://www.nytimes.com/section/business"/>
+      <outline type="rss" text="The Guardian Business" title="The Guardian Business" xmlUrl="https://www.theguardian.com/us/business/rss" htmlUrl="https://www.theguardian.com/us/business"/>
+    </outline>
+    <outline text="Startups" title="Startups">
+      <outline type="rss" text="TechCrunch (X)" title="TechCrunch (X)" xmlUrl="http://localhost:1200/twitter/user/TechCrunch" htmlUrl="https://x.com/TechCrunch"/>
+      <outline type="rss" text="Y Combinator (X)" title="Y Combinator (X)" xmlUrl="http://localhost:1200/twitter/user/ycombinator" htmlUrl="https://x.com/ycombinator"/>
+      <outline type="rss" text="Axios (X)" title="Axios (X)" xmlUrl="http://localhost:1200/twitter/user/axios" htmlUrl="https://x.com/axios"/>
+      <outline type="rss" text="TechCrunch" title="TechCrunch" xmlUrl="https://techcrunch.com/feed/" htmlUrl="https://techcrunch.com/"/>
+      <outline type="rss" text="Hacker News front page" title="Hacker News front page" xmlUrl="https://hnrss.org/frontpage" htmlUrl="https://news.ycombinator.com/"/>
+    </outline>
+    <outline text="Government regulation" title="Government regulation">
+      <outline type="rss" text="Politico (X)" title="Politico (X)" xmlUrl="http://localhost:1200/twitter/user/politico" htmlUrl="https://x.com/politico"/>
+      <outline type="rss" text="SEC press releases" title="SEC press releases" xmlUrl="https://www.sec.gov/news/pressreleases.rss" htmlUrl="https://www.sec.gov/newsroom/press-releases"/>
+      <outline type="rss" text="Federal Register: new documents" title="Federal Register: new documents" xmlUrl="https://www.federalregister.gov/api/v1/documents.rss" htmlUrl="https://www.federalregister.gov/"/>
+    </outline>
+    <outline text="AI and tech industry" title="AI and tech industry">
+      <outline type="rss" text="OpenAI (X)" title="OpenAI (X)" xmlUrl="http://localhost:1200/twitter/user/OpenAI" htmlUrl="https://x.com/OpenAI"/>
+      <outline type="rss" text="Anthropic (X)" title="Anthropic (X)" xmlUrl="http://localhost:1200/twitter/user/AnthropicAI" htmlUrl="https://x.com/AnthropicAI"/>
+      <outline type="rss" text="Google DeepMind (X)" title="Google DeepMind (X)" xmlUrl="http://localhost:1200/twitter/user/GoogleDeepMind" htmlUrl="https://x.com/GoogleDeepMind"/>
+      <outline type="rss" text="The Guardian: artificial intelligence" title="The Guardian: artificial intelligence" xmlUrl="https://www.theguardian.com/technology/artificialintelligenceai/rss" htmlUrl="https://www.theguardian.com/technology/artificialintelligenceai"/>
+      <outline type="rss" text="BBC Technology" title="BBC Technology" xmlUrl="https://feeds.bbci.co.uk/news/technology/rss.xml" htmlUrl="https://www.bbc.com/news/technology"/>
+      <outline type="rss" text="The Verge" title="The Verge" xmlUrl="https://www.theverge.com/rss/index.xml" htmlUrl="https://www.theverge.com/"/>
+    </outline>
+    <outline text="Jobs and economy" title="Jobs and economy">
+      <outline type="rss" text="The Economist (X)" title="The Economist (X)" xmlUrl="http://localhost:1200/twitter/user/TheEconomist" htmlUrl="https://x.com/TheEconomist"/>
+      <outline type="rss" text="NPR Business" title="NPR Business" xmlUrl="https://feeds.npr.org/1006/rss.xml" htmlUrl="https://www.npr.org/sections/business/"/>
+    </outline>
+    <outline text="General news" title="General news">
+      <outline type="rss" text="Reuters (X)" title="Reuters (X)" xmlUrl="http://localhost:1200/twitter/user/Reuters" htmlUrl="https://x.com/Reuters"/>
+      <outline type="rss" text="AP (X)" title="AP (X)" xmlUrl="http://localhost:1200/twitter/user/AP" htmlUrl="https://x.com/AP"/>
+      <outline type="rss" text="BBC Breaking (X)" title="BBC Breaking (X)" xmlUrl="http://localhost:1200/twitter/user/BBCBreaking" htmlUrl="https://x.com/BBCBreaking"/>
+      <outline type="rss" text="BBC News (X)" title="BBC News (X)" xmlUrl="http://localhost:1200/twitter/user/bbcnews" htmlUrl="https://x.com/bbcnews"/>
+      <outline type="rss" text="CNN Breaking News (X)" title="CNN Breaking News (X)" xmlUrl="http://localhost:1200/twitter/user/cnnbrk" htmlUrl="https://x.com/cnnbrk"/>
+      <outline type="rss" text="New York Times (X)" title="New York Times (X)" xmlUrl="http://localhost:1200/twitter/user/nytimes" htmlUrl="https://x.com/nytimes"/>
+      <outline type="rss" text="NPR (X)" title="NPR (X)" xmlUrl="http://localhost:1200/twitter/user/NPR" htmlUrl="https://x.com/NPR"/>
+      <outline type="rss" text="ABC News (X)" title="ABC News (X)" xmlUrl="http://localhost:1200/twitter/user/ABC" htmlUrl="https://x.com/ABC"/>
+      <outline type="rss" text="BBC News" title="BBC News" xmlUrl="https://feeds.bbci.co.uk/news/rss.xml" htmlUrl="https://www.bbc.com/news"/>
+      <outline type="rss" text="NPR News" title="NPR News" xmlUrl="https://feeds.npr.org/1001/rss.xml" htmlUrl="https://www.npr.org/"/>
+      <outline type="rss" text="New York Times home page" title="New York Times home page" xmlUrl="https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml" htmlUrl="https://www.nytimes.com/"/>
+    </outline>
+  </body>
+</opml>

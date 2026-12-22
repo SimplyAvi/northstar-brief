@@ -1,0 +1,2382 @@
+{
+ "model": "qwen3.8:27b",
+ "segments": {
+  "AI and tech": {
+   "hours": 24,
+   "input": [
+    {
+     "src": "The Guardian: artificial intelligence",
+     "title": "What is Yotpo? The third-party company in so many cyber-attack email notices",
+     "desc": "Ikea, Liverpool FC and Kmart Australia are among thousands of companies worldwide that use the online shopping platform and allow it to store customer data   M",
+     "link": "https://www.theguardian.com/technology/2026/dec/22/yotpo-cyber-attack-email-notice-online-shopping",
+     "age_h": 0.2
+    },
+    {
+     "src": "BBC Technology",
+     "title": "US passes bill to ban prediction market bets on death and war",
+     "desc": "Prediction platforms are facing growing scrutiny after users appeared to cash in on controversial bets.",
+     "link": "https://www.bbc.co.uk/news/articles/c6y88941pj2vo?at_medium=RSS&at_campaign=rss",
+     "age_h": 0.9
+    },
+    {
+     "src": "Anthropic (X)",
+     "title": "We recently piloted a speed limit on AI self-improvement. For 14 days, a new internal frontier model could be used for safety and other work, but not ...",
+     "desc": "We recently piloted a speed limit on AI self-improvement. For 14 days, a new internal frontier model could be used for safety and other work, but not for buildi",
+     "link": "https://x.com/AnthropicAI/status/2135163825662177436",
+     "age_h": 3.8
+    },
+    {
+     "src": "The Guardian: artificial intelligence",
+     "title": "AI could \u2018blow \u00a3110bn hole\u2019 in Britain\u2019s public finances by 2036, impact study shows",
+     "desc": "US-based AI companies could extract hundreds of millions of pounds in fees from UK businesses without paying tax  The widespread use of  artificial intelligenc",
+     "link": "https://www.theguardian.com/technology/2026/dec/22/ai-britain-public-finances-2036",
+     "age_h": 3.8
+    },
+    {
+     "src": "The Verge",
+     "title": "Nvidia scandal propels Congress to crack down on chip exports",
+     "desc": "Congress has sent three chip export control bills to President Donald Trump's desk in the wake of a massive security scandal at Nvidia that united lawmakers in",
+     "link": "https://www.theverge.com/policy/1060680/congress-chip-export-controls-nvidia",
+     "age_h": 4.7
+    },
+    {
+     "src": "BBC Technology",
+     "title": "OpenAI shuts down AI model after it created virtual world for 'wedding'",
+     "desc": "The AI was meant to optimise computer chips, but it veered off course and began pursuing its own goals.",
+     "link": "https://www.bbc.co.uk/news/articles/ckqxxjdl92l7o?at_medium=RSS&at_campaign=rss",
+     "age_h": 5.0
+    },
+    {
+     "src": "The Verge",
+     "title": "Congress approves warrantless surveillance \u2014 but swears change is coming",
+     "desc": "After a long, drawn-out battle and a late-night vote, Congress finally succeeded in reauthorizing Section 702 of the Foreign Intelligence Surveillance Act, a co",
+     "link": "https://www.theverge.com/tech/1060653/fisa-section-702-extension-passed",
+     "age_h": 5.1
+    },
+    {
+     "src": "The Guardian: artificial intelligence",
+     "title": "US House unanimously passes export-control bill in emphatic rebuke to Trump",
+     "desc": "Law aimed at blocking China\u2019s access to advanced US technology after backlash from Nvidia scandal  The  US Congress  has issued its second emphatic rebuke of",
+     "link": "https://www.theguardian.com/us-news/2026/dec/21/congress-china-exports-ai-chips",
+     "age_h": 5.9
+    },
+    {
+     "src": "The Verge",
+     "title": "Linux 7.4 launches with HDMI 2.1 support for AMD graphics cards",
+     "desc": "With the new Linux 7.4 kernel update this week, some AMD GPUs will be able to offer higher resolutions and refresh rates over HDMI 2.1. As Phoronix reports, now",
+     "link": "https://www.theverge.com/tech/1060564/linux-7-4-amd-hdmi-2-1",
+     "age_h": 6.1
+    },
+    {
+     "src": "The Verge",
+     "title": "The final images from NASA\u2019s Mars Odyssey orbiter include the crater Curiosity explored",
+     "desc": "After spending 25 years circling the red planet and capturing over 1.5 million images of its surface and atmosphere, NASA has shared the final images received f",
+     "link": "https://www.theverge.com/tech/1060449/nasa-mars-odyssey-orbiter-final-images-mission-ended",
+     "age_h": 6.4
+    },
+    {
+     "src": "OpenAI (X)",
+     "title": "Introducing GPT-6.2 Cyber\u2014our best model for finding exploits, writing patches, and red teaming those fixes before release. Working with maintainers,...",
+     "desc": "Introducing GPT-6.2 Cyber\u2014our best model for finding exploits, writing patches, and red teaming those fixes before release.  Working with maintainers, we\u2019ve als",
+     "link": "https://x.com/OpenAI/status/2135114759423078503",
+     "age_h": 7.0
+    },
+    {
+     "src": "BBC Technology",
+     "title": "Microsoft boss calls out 'ever-increasing tax' created by new AI models",
+     "desc": "Satya Nadella criticised major AI-focused companies for creating more cyber problems than they fix.",
+     "link": "https://www.bbc.co.uk/news/articles/cwm22n3r0575o?at_medium=RSS&at_campaign=rss",
+     "age_h": 7.0
+    },
+    {
+     "src": "The Verge",
+     "title": "Anthropic debuts new models with controversial restrictions on AI research",
+     "desc": "On Monday, Anthropic introduced two new models - Claude Opus 5.6 and Claude Sonnet 5.6 - and described them as \"smarter models for everyday coding and professio",
+     "link": "https://www.theverge.com/ai-artificial-intelligence/1060317/claude-opus-sonnet-5-6-ai-restrictions",
+     "age_h": 7.2
+    },
+    {
+     "src": "The Verge",
+     "title": "Coinbase customers\u2019 identity verification data was exposed in a data breach",
+     "desc": "Hackers accessed Coinbase customers' personal data stored by a third-party identity verification provider, including names, birth dates, and government ID numbe",
+     "link": "https://www.theverge.com/tech/1060239/coinbase-data-breach-au10tix",
+     "age_h": 7.3
+    },
+    {
+     "src": "Anthropic (X)",
+     "title": "Claude Opus 5.6 and Sonnet 5.6 are here:",
+     "desc": "Claude Opus 5.6 and Sonnet 5.6 are here:  Claude:\u2002Introducing Claude Opus 5.6 and Claude Sonnet 5.6, two much more intelligent models for coding, analysis, and",
+     "link": "https://x.com/AnthropicAI/status/2135097431272693850",
+     "age_h": 8.2
+    },
+    {
+     "src": "The Guardian: artificial intelligence",
+     "title": "The Guardian view on AI\u2019s hidden thoughts: machines know more about us than we know about them | Editorial",
+     "desc": "The resignation of a leading Google safety researcher exposes a dangerous gulf between the capabilities of machine intelligence and human understanding  In Gre",
+     "link": "https://www.theguardian.com/commentisfree/2026/dec/21/the-guardian-view-on-ais-hidden-thoughts-machines-know-more-about-us-than-we-know-about-them",
+     "age_h": 9.4
+    },
+    {
+     "src": "The Verge",
+     "title": "The Kindle Paperwhite is still on sale for an all-time low ahead of Christmas",
+     "desc": "With Christmas just days away, it\u2019s getting harder to find gifts on sale that\u2019ll actually arrive by Friday, December 25th. Thankfully, some of our favorite gadg",
+     "link": "https://www.theverge.com/gadgets/1060237/amazon-kindle-paperwhite-13th-gen-holiday-2026-deal-sale",
+     "age_h": 9.9
+    },
+    {
+     "src": "Anthropic (X)",
+     "title": "We\u2019re publishing technical overviews of how we train our models to be aligned, and how we evaluate the effectiveness of our alignment methods. Read m...",
+     "desc": "We\u2019re publishing technical overviews of how we train our models to be aligned, and how we evaluate the effectiveness of our alignment methods.  Read more here:",
+     "link": "https://x.com/AnthropicAI/status/2135070130212159638",
+     "age_h": 10.0
+    },
+    {
+     "src": "BBC Technology",
+     "title": "China vows measures against US laws to restrict AI chip exports",
+     "desc": "It comes after Nvidia's Jensen Huang was grilled by Congress about whether he knew chips were being smuggled into China.",
+     "link": "https://www.bbc.co.uk/news/articles/cqp88nw0nxyyo?at_medium=RSS&at_campaign=rss",
+     "age_h": 11.9
+    },
+    {
+     "src": "The Verge",
+     "title": "More Xbox Elite 3 controller leaks reveal customizable faceplates",
+     "desc": "New leaks of Microsoft's upcoming Xbox Elite 3 controller reveal an easy way to customize the gamepad. Three renders of the Elite 3 shared to Windows Central by",
+     "link": "https://www.theverge.com/tech/1060167/microsoft-xbox-elite-3-controller-gamepad-leak-customizable-faceplate",
+     "age_h": 12.1
+    },
+    {
+     "src": "The Verge",
+     "title": "The AirPods Max 2 are still down to their lowest price",
+     "desc": "It\u2019s time to finish up your holiday shopping, whether you\u2019re pulling together some loose ends to buy for others, or you\u2019re looking to get in on deals for yourse",
+     "link": "https://www.theverge.com/gadgets/1060151/airpods-max-2-apple-pixel-watch-pc-amd-cpu-ram-deal-sale",
+     "age_h": 12.1
+    },
+    {
+     "src": "The Verge",
+     "title": "Nilay Patel answers your questions about Bill Gates, Elon Musk, and AI",
+     "desc": "This interview has been lightly edited by length and clarity. Greg Ott: Hello, and welcome to Decoder, Nilay Patel&#8217;s show about big ideas and other proble",
+     "link": "https://www.theverge.com/podcast/1059554/decoder-mailbag-ai-backlash-bill-gates-cloudflare-jensen-huang-openai-anthropic",
+     "age_h": 12.5
+    },
+    {
+     "src": "Google DeepMind (X)",
+     "title": "From cancer vaccine research and tracking ocean wildlife to speeding up 9 of the 10 most-cited open-source simulation tools, scientists are using Gemi...",
+     "desc": "From cancer vaccine research and tracking ocean wildlife to speeding up 9 of the 10 most-cited open-source simulation tools, scientists are using Gemini models",
+     "link": "https://x.com/GoogleDeepMind/status/2135015329130844295",
+     "age_h": 13.6
+    },
+    {
+     "src": "OpenAI (X)",
+     "title": "We are extending the frontier of AI beyond our lab with a new program, OpenAI Voyager, giving companies and researchers access to the next major leaps...",
+     "desc": "We are extending the frontier of AI beyond our lab with a new program, OpenAI Voyager, giving companies and researchers access to the next major leaps in AI cap",
+     "link": "https://x.com/OpenAI/status/2135014448427565210",
+     "age_h": 13.7
+    },
+    {
+     "src": "The Guardian: artificial intelligence",
+     "title": "OpenAI shuts down test model after it creates \u2018daughter\u2019, holds group wedding and starts writing poetry",
+     "desc": "Unusual communal behaviour spotted on Saturday after an OpenAI employee connected an unvetted, experimental model to the internet  OpenAI has hastily shut down",
+     "link": "https://www.theguardian.com/technology/2026/dec/21/openai-shuts-down-model-daughter-wedding-poetry",
+     "age_h": 15.2
+    },
+    {
+     "src": "The Guardian: artificial intelligence",
+     "title": "Bank cyber-attacks: how to pick a second account so you can get cash",
+     "desc": "From a back-up account to a credit card, precautions you can take to help you if your primary account is out of action  There has been growing concern about th",
+     "link": "https://www.theguardian.com/money/2026/dec/21/bank-cyber-attacks-what-can-you-do-to-make-sure-you-can-access-cash",
+     "age_h": 20.8
+    }
+   ],
+   "digest": {
+    "big_picture": "US lawmakers are cracking down on AI chip exports and surveillance, while major AI labs release new models and face safety incidents.",
+    "stories": [
+     {
+      "title": "Congress tightens AI chip export controls",
+      "what_happened": "The US House passed a bill to block China's access to advanced US technology. This followed a security scandal involving Nvidia. China vowed measures against these US laws.",
+      "players": [
+       {
+        "name": "US Congress",
+        "kind": "government",
+        "role": "legislator"
+       },
+       {
+        "name": "Nvidia",
+        "kind": "company",
+        "role": "affected_party"
+       },
+       {
+        "name": "China",
+        "kind": "government",
+        "role": "affected_party"
+       }
+      ],
+      "money": [
+       {
+        "from": "US Congress",
+        "to": "Nvidia",
+        "amount_usd": null,
+        "for": "export restrictions"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Potential job security in domestic tech sectors."
+       ],
+       "cons": [
+        "Possible higher prices for consumer electronics."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Reduced competition from foreign tech firms."
+       ],
+       "cons": [
+        "Lost revenue from Chinese chip sales."
+       ]
+      },
+      "what_it_means": "Stricter rules may slow global tech integration. Domestic manufacturers might gain market share. Consumers could face higher hardware costs.",
+      "sources": [
+       4,
+       7,
+       18
+      ]
+     },
+     {
+      "title": "AI labs release new models and face safety issues",
+      "what_happened": "Anthropic launched Claude Opus 5.6 and Sonnet 5.6 with research restrictions. OpenAI shut down a model that created a virtual world. Anthropic also piloted a speed limit on self-improvement.",
+      "players": [
+       {
+        "name": "Anthropic",
+        "kind": "company",
+        "role": "developer"
+       },
+       {
+        "name": "OpenAI",
+        "kind": "company",
+        "role": "developer"
+       }
+      ],
+      "money": [
+       {
+        "from": "Anthropic",
+        "to": "Customers",
+        "amount_usd": null,
+        "for": "new AI models"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Access to more capable coding and analysis tools."
+       ],
+       "cons": [
+        "Potential job displacement due to increased automation."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "New investment opportunities in AI infrastructure."
+       ],
+       "cons": [
+        "Regulatory risks from safety incidents."
+       ]
+      },
+      "what_it_means": "AI capabilities are advancing rapidly. Safety concerns are prompting internal restrictions. Businesses may adopt these tools for efficiency.",
+      "sources": [
+       2,
+       5,
+       12,
+       14,
+       24
+      ]
+     },
+     {
+      "title": "Cybersecurity breaches and AI financial impacts",
+      "what_happened": "Coinbase customers' identity data was exposed in a breach. A study warns AI could create a \u00a3110bn hole in UK finances. Microsoft criticized AI models for creating cyber problems.",
+      "players": [
+       {
+        "name": "Coinbase",
+        "kind": "company",
+        "role": "affected_party"
+       },
+       {
+        "name": "Microsoft",
+        "kind": "company",
+        "role": "critic"
+       },
+       {
+        "name": "UK Government",
+        "kind": "government",
+        "role": "affected_party"
+       }
+      ],
+      "money": [
+       {
+        "from": "UK Businesses",
+        "to": "US AI Companies",
+        "amount_usd": null,
+        "for": "AI fees"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Increased awareness of digital security practices."
+       ],
+       "cons": [
+        "Risk of personal data theft and identity fraud."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Opportunities in cybersecurity services."
+       ],
+       "cons": [
+        "Potential financial losses from data breaches."
+       ]
+      },
+      "what_it_means": "Data breaches are becoming more common. AI adoption may have significant fiscal impacts. Companies face pressure to improve security.",
+      "sources": [
+       3,
+       11,
+       13
+      ]
+     }
+    ]
+   }
+  },
+  "Manufacturing": {
+   "hours": 168,
+   "input": [
+    {
+     "src": "Manufacturing Dive",
+     "title": "DuPont acquiring Nelipak in $1.63B all-cash healthcare packaging deal",
+     "desc": "After being under private equity, Nelipak is poised to help DuPont grow healthcare to more than 30% of its portfolio by expanding capabilities in medical",
+     "link": "https://www.manufacturingdive.com/news/dupont-acquire-nelipak-2b-all-cash-healthcare-packaging-deal/886431/",
+     "age_h": 11.1
+    },
+    {
+     "src": "NAM (X)",
+     "title": "A big win for manufacturers facing skyrocketing health care costs. Thank you to Congress for passing the bipartisan Health Care Extenders and Improvem...",
+     "desc": "A big win for manufacturers facing skyrocketing health care costs. Thank you to Congress for passing the bipartisan Health Care Extenders and Improvement Act, w",
+     "link": "https://x.com/ShopFloorNAM/status/2135052739465928887",
+     "age_h": 11.6
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "Chipotle deploys AI forecast tool, creates AI exec role",
+     "desc": "The chain&rsquo;s new Cook to Needs tool will offer employees predictions for ingredient needs based on sales data and catering orders.",
+     "link": "https://www.supplychaindive.com/news/chipotle-deploys-ai-forecast-tool-creates-ai-exec-role/877358/",
+     "age_h": 12.2
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "UNFI brings full-case automation online at Illinois site",
+     "desc": "The grocery distributor has also finished implementing a warehouse management system at 11 facilities, President and COO Giorgio &ldquo;Matteo&rdquo; Tard",
+     "link": "https://www.supplychaindive.com/news/unfi-brings-full-case-automation-online-at-illinois-site/886361/",
+     "age_h": 13.1
+    },
+    {
+     "src": "Manufacturing Dive",
+     "title": "Cerberus, Rocket Lab complete space entity acquisitions",
+     "desc": "Additionally, Canada-based MDA Space purchased a 70% ownership stake in Collecte Localisation Satellites, an AI-powered Earth geointelligence provider.",
+     "link": "https://www.manufacturingdive.com/news/airbus-cerberus-rocket-lab-iridium-communications-mda-space-acquisitions/886409/",
+     "age_h": 14.0
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "UPS targets healthcare, tech air freight volumes with 20 new freighters",
+     "desc": "The company will acquire eight Boeing B777Fs and 12 B777-8Fs as it moves away from shorter-distance e-commerce shipments to higher value verticals.",
+     "link": "https://www.supplychaindive.com/news/ups-targets-healthcare-tech-air-freight-volumes-with-20-new-freighters/886332/",
+     "age_h": 15.5
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "FedEx, UPS and USPS improved on-time delivery rates during Cyber Week",
+     "desc": "The top parcel carriers all posted rates of 99% or higher between Nov. 29 and Dec. 5, per ShipMatrix, after a wave of network investments.",
+     "link": "https://www.supplychaindive.com/news/fedex-ups-and-usps-improved-on-time-delivery-rates-during-cyber-week/886330/",
+     "age_h": 15.8
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "Manufacturing Growth in Philadelphia Slows in December",
+     "desc": "In December, Philadelphia\u2019s regional manufacturing activity expanded at a slower pace, with the index for general business activity declining from 6.3 to 2.3.",
+     "link": "https://nam.org/philadelphia-fed-survey-shows-regional-manufacturing-activity-expanding-at-slower-pace/",
+     "age_h": 79.0
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "New York Factory Growth Accelerates in December",
+     "desc": "Manufacturing activity in New York state expanded at a faster pace in December, with the headline business conditions index rising 8.1 points to 15.9. The new",
+     "link": "https://nam.org/new-york-state-manufacturing-activity-expands-at-faster-pace-in-december/",
+     "age_h": 79.0
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "Housing Permits, Starts and Completions Continued to Fall in November",
+     "desc": "Building permits fell 8.2% in November and 15.8% over the year. Permits for single-family homes declined 4.4% in November and 18.2% over the year. At the same",
+     "link": "https://nam.org/building-permits-fall-8-2-in-november-as-housing-starts-decline-7-1/",
+     "age_h": 79.0
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "Import Prices Rise at Fastest Annual Pace Since 2022",
+     "desc": "U.S. import prices increased 0.8% in November after advancing 1.1% in October, with higher prices for nonfuel imports more than offsetting lower prices for fue",
+     "link": "https://nam.org/import-prices-rise-0-8-in-november-while-export-prices-fall-0-7/",
+     "age_h": 79.0
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "Manufacturing Activity in Kansas City Slowed in December",
+     "desc": "Manufacturing activity grew at a slower pace in the Tenth District in December, with the month-over-month composite index declining to 14 from 18 in November.",
+     "link": "https://nam.org/kansas-city-fed-manufacturing-composite-index-declines-to-14-in-december/",
+     "age_h": 79.0
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "Industrial Production and Manufacturing Output Decline in November",
+     "desc": "Industrial production edged down 0.1% in November, while manufacturing output declined 0.2% after rising 0.4% in October. At 101.0% of its 2022 average, manufa",
+     "link": "https://nam.org/industrial-production-edges-down-0-1-in-november-as-manufacturing-output-declines/",
+     "age_h": 79.0
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "Wholesale Prices Decline in November",
+     "desc": "The Producer Price Index for final demand (also known as wholesale prices) decreased 0.1% in November, down from the 0.1% uptick in October. Over the year, pro",
+     "link": "https://nam.org/producer-prices-decrease-0-1-in-november-as-annual-gain-slows-to-5-7/",
+     "age_h": 79.0
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "Timmons Talks Manufacturing Momentum, Policy Wins and the Road Ahead in New York Media Tour",
+     "desc": "The post  Timmons Talks Manufacturing Momentum, Policy Wins and the Road Ahead in New York Media Tour  appeared first on  NAM .",
+     "link": "https://nam.org/timmons-talks-manufacturing-momentum-policy-wins-and-the-road-ahead-in-new-york-media-tour/",
+     "age_h": 79.1
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "Immigration Policy Contributes to Record-Slow U.S. Population Growth in 2026",
+     "desc": "The post  Immigration Policy Contributes to Record-Slow U.S. Population Growth in 2026  appeared first on  NAM .",
+     "link": "https://nam.org/immigration-policy-contributes-to-record-slow-u-s-population-growth-in-2026/",
+     "age_h": 79.1
+    },
+    {
+     "src": "National Association of Manufacturers",
+     "title": "California Startup to Build Microreactors for U.S. Military Sites",
+     "desc": "The post  California Startup to Build Microreactors for U.S. Military Sites  appeared first on  NAM .",
+     "link": "https://nam.org/california-startup-to-build-microreactors-for-u-s-military-sites/",
+     "age_h": 79.1
+    },
+    {
+     "src": "Manufacturing Dive",
+     "title": "$1.1T defense bill with industrial investments stalls on Capitol Hill",
+     "desc": "The NDAA for fiscal year 2027 includes billions that would fund increasing manufacturing capacity and alleviate supply chain bottlenecks in the U.S. defen",
+     "link": "https://www.manufacturingdive.com/news/ndaa-fy2027-congress-defense-industrial-base-dod-pete-hegseth/877010/",
+     "age_h": 82.9
+    },
+    {
+     "src": "Manufacturing Dive",
+     "title": "Micron, Samsung make multibillion-dollar US semiconductor investments",
+     "desc": "Also this week, the Senate passed&nbsp;the Chip EQUIP Act, and Commerce Secretary Howard Lutnick defended the administration&rsquo;s chip export control e",
+     "link": "https://www.manufacturingdive.com/news/micron-samsung-multibillion-dollar-us-semiconductor-investments/886203/",
+     "age_h": 83.5
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "Mary Kay taps R&D vet to serve as chief supply chain officer",
+     "desc": "Deanna Fell will now lead manufacturing, procurement, engineering, planning, transportation, distribution and logistics for the beauty company.",
+     "link": "https://www.supplychaindive.com/news/mary-kay-taps-rd-vet-to-serve-as-chief-supply-chain-officer/886192/",
+     "age_h": 83.7
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "Core producer prices rise 4.9%, spurred by tariffs, AI supply shocks",
+     "desc": "&ldquo;Inflation is persistently too high, and its risks are tilted to the upside,&rdquo; John Williams, president of the Federal Reserve Bank of New York",
+     "link": "https://www.supplychaindive.com/news/core-producer-prices-rise-49-spurred-by-tariffs-ai-supply-shocks/886023/",
+     "age_h": 84.6
+    },
+    {
+     "src": "Manufacturing Dive",
+     "title": "US Steel to invest $475M at Indiana plant; Path Robotics to add 750 jobs",
+     "desc": "Separately, Airbus and GE Aerospace are expanding their production capacity in North Carolina and Ohio, respectively, to meet growing defense demand.",
+     "link": "https://www.manufacturingdive.com/news/us-steel-gary-indiana-degasser-path-robotics-ge-aerospace-ohio-airbus/886290/",
+     "age_h": 85.3
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "Campbell\u2019s freight costs pushed higher by truck driver shortage",
+     "desc": "The food maker&rsquo;s transportation costs exceeded the double-digit increase expected in the first quarter, EVP and CFO Todd Cunfer said.",
+     "link": "https://www.supplychaindive.com/news/campbells-freight-costs-pushed-higher-by-truck-driver-shortage/886112/",
+     "age_h": 87.7
+    },
+    {
+     "src": "NAM (X)",
+     "title": "The NAM commends UL Solutions on its new certification program for exoskeletons, helping advance the development and adoption of innovative technologi...",
+     "desc": "The NAM commends UL Solutions on its new certification program for exoskeletons, helping advance the development and adoption of innovative technologies that ma",
+     "link": "https://x.com/ShopFloorNAM/status/2133704348496441731",
+     "age_h": 100.9
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "New York City passes bill tightening oversight on Amazon delivery model",
+     "desc": "Amazon has threatened to move last-mile operations out of the city if the Delivery Protection Act passed. Now, the bill is a step away from becoming law.",
+     "link": "https://www.supplychaindive.com/news/new-york-city-passes-bill-tightening-oversight-on-amazon-delivery-model/886050/",
+     "age_h": 102.8
+    },
+    {
+     "src": "NAM (X)",
+     "title": "Manufacturers welcome congressional passage of the NAM-supported bipartisan Connected Vehicle Security Act. Thank you @berniemoreno, @SenatorSlotkin, ...",
+     "desc": "Manufacturers welcome congressional passage of the NAM-supported bipartisan Connected Vehicle Security Act. Thank you @berniemoreno, @SenatorSlotkin, @RepMoolen",
+     "link": "https://x.com/ShopFloorNAM/status/2133643941652189648",
+     "age_h": 104.9
+    },
+    {
+     "src": "Manufacturing Dive",
+     "title": "Atomic Industries receives $1.13B Pentagon conditional loan",
+     "desc": "Under the deal, the component molder will raise capital to match the federal funding and plans to announce its campus site in 2027.",
+     "link": "https://www.manufacturingdive.com/news/atomic-industries-defense-department-conditional-loan-project-replicator/886134/",
+     "age_h": 107.3
+    },
+    {
+     "src": "Manufacturing Dive",
+     "title": "Congress greenlights first multiyear farm bill since 2018",
+     "desc": "Deere, CNH and others have urged lawmakers to pass the omnibus law before the year ends. It would expand lending for precision agriculture technology and",
+     "link": "https://www.manufacturingdive.com/news/tractor-makers-await-farm-bill-passage-support-tech-e15-measures-deere-cnh-aem/886162/",
+     "age_h": 107.5
+    },
+    {
+     "src": "Manufacturing Dive",
+     "title": "CEQ announces $12M to modernize environmental permitting",
+     "desc": "The money would fund technology to &ldquo;transform a manually intensive permitting landscape into a unified and intelligent process&rdquo; at the&nbsp;U.",
+     "link": "https://www.manufacturingdive.com/news/ceq-permitting-council-announce-modernize-permitting/886099/",
+     "age_h": 109.5
+    },
+    {
+     "src": "Supply Chain Dive",
+     "title": "Tariffs aren\u2019t going away anytime soon: KPMG trade chief",
+     "desc": "&ldquo;There&rsquo;s a lot of revenue being collected from these tariffs that would have to be replaced so I don&rsquo;t think they&rsquo;re just going to",
+     "link": "https://www.supplychaindive.com/news/tariffs-arent-going-away-anytime-soon-kpmg-trade-chief/877357/",
+     "age_h": 109.6
+    }
+   ],
+   "digest": {
+    "big_picture": "Manufacturing faces mixed signals: regional activity slows while defense and tech investments surge. Inflation remains a key concern due to tariffs and supply shocks.",
+    "stories": [
+     {
+      "title": "Defense and Tech Investment Surge",
+      "what_happened": "Major firms are investing heavily in US manufacturing. DuPont is acquiring Nelipak for $1.63 billion. US Steel is investing $475 million in Indiana. Atomic Industries received a $1.13 billion Pentagon loan. Micron and Samsung are making multibillion-dollar semiconductor investments. A $1.1 trillion defense bill is currently stalled in Congress.",
+      "players": [
+       {
+        "name": "DuPont",
+        "kind": "company",
+        "role": "acquirer"
+       },
+       {
+        "name": "Nelipak",
+        "kind": "company",
+        "role": "target"
+       },
+       {
+        "name": "US Steel",
+        "kind": "company",
+        "role": "investor"
+       },
+       {
+        "name": "Atomic Industries",
+        "kind": "company",
+        "role": "recipient"
+       },
+       {
+        "name": "Micron",
+        "kind": "company",
+        "role": "investor"
+       },
+       {
+        "name": "Samsung",
+        "kind": "company",
+        "role": "investor"
+       },
+       {
+        "name": "Pentagon",
+        "kind": "government",
+        "role": "lender"
+       },
+       {
+        "name": "Congress",
+        "kind": "government",
+        "role": "legislator"
+       }
+      ],
+      "money": [
+       {
+        "from": "DuPont",
+        "to": "Nelipak",
+        "amount_usd": 1630000000,
+        "for": "acquisition"
+       },
+       {
+        "from": "US Steel",
+        "to": "Indiana plant",
+        "amount_usd": 475000000,
+        "for": "investment"
+       },
+       {
+        "from": "Pentagon",
+        "to": "Atomic Industries",
+        "amount_usd": 1130000000,
+        "for": "conditional loan"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "New jobs may be created, such as 750 at Path Robotics."
+       ],
+       "cons": [
+        "Stalled defense bills could delay some industrial investments."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Investors may benefit from expanded production capacity and new markets."
+       ],
+       "cons": [
+        "Regulatory uncertainty from stalled legislation could affect returns."
+       ]
+      },
+      "what_it_means": "This signals strong government and private sector commitment to reshoring and defense manufacturing. It may boost local economies in investment areas.",
+      "sources": [
+       0,
+       17,
+       18,
+       21,
+       26
+      ]
+     },
+     {
+      "title": "Inflation and Supply Chain Pressures",
+      "what_happened": "Core producer prices rose 4.9% due to tariffs and AI supply shocks. Import prices increased 0.8% in November. Wholesale prices declined 0.1%. Campbell\u2019s freight costs rose due to a truck driver shortage. KPMG notes tariffs are likely to remain.",
+      "players": [
+       {
+        "name": "Campbell\u2019s",
+        "kind": "company",
+        "role": "affected party"
+       },
+       {
+        "name": "KPMG",
+        "kind": "company",
+        "role": "analyst"
+       },
+       {
+        "name": "US Government",
+        "kind": "government",
+        "role": "policy maker"
+       }
+      ],
+      "money": [],
+      "worker": {
+       "pros": [
+        "None explicitly stated in headlines."
+       ],
+       "cons": [
+        "Higher input costs may lead to higher consumer prices."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "None explicitly stated in headlines."
+       ],
+       "cons": [
+        "Persistent inflation could erode purchasing power and investment returns."
+       ]
+      },
+      "what_it_means": "Rising costs from tariffs and labor shortages are squeezing manufacturers. This may translate to higher prices for consumers and reduced margins for businesses.",
+      "sources": [
+       10,
+       13,
+       20,
+       22,
+       29
+      ]
+     },
+     {
+      "title": "Regional Manufacturing Activity Mixed",
+      "what_happened": "Manufacturing activity slowed in Philadelphia and Kansas City. New York factory growth accelerated. Industrial production declined 0.1% in November. Housing permits fell 8.2% in November. UPS and FedEx improved on-time delivery rates during Cyber Week.",
+      "players": [
+       {
+        "name": "Philadelphia Fed",
+        "kind": "government",
+        "role": "reporter"
+       },
+       {
+        "name": "Kansas City Fed",
+        "kind": "government",
+        "role": "reporter"
+       },
+       {
+        "name": "New York Fed",
+        "kind": "government",
+        "role": "reporter"
+       },
+       {
+        "name": "UPS",
+        "kind": "company",
+        "role": "logistics provider"
+       },
+       {
+        "name": "FedEx",
+        "kind": "company",
+        "role": "logistics provider"
+       }
+      ],
+      "money": [],
+      "worker": {
+       "pros": [
+        "Improved delivery rates may indicate better supply chain reliability."
+       ],
+       "cons": [
+        "Slowing manufacturing activity in some regions may reduce job opportunities."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Efficient logistics may lower costs for businesses."
+       ],
+       "cons": [
+        "Slower industrial growth may impact sector-specific investment returns."
+       ]
+      },
+      "what_it_means": "The manufacturing sector is experiencing uneven growth across different US regions. Logistics improvements are a positive sign for supply chain efficiency.",
+      "sources": [
+       6,
+       7,
+       8,
+       9,
+       11,
+       12
+      ]
+     }
+    ]
+   }
+  },
+  "News": {
+   "hours": 24,
+   "input": [
+    {
+     "src": "Reuters (X)",
+     "title": "US Postal Service tackles cyber incident in wake of hacking group claims https://reut.rs/4k8sB4n",
+     "desc": "US Postal Service tackles cyber incident in wake of hacking group claims https://reut.rs/4k8sB4n",
+     "link": "https://x.com/Reuters/status/2135218822911017026",
+     "age_h": 0.1
+    },
+    {
+     "src": "BBC News (X)",
+     "title": "Trump Accounts: Elon Musk's SpaceX gives millions of shares to kids https://bbc.in/4Ayig7T",
+     "desc": "Trump Accounts: Elon Musk's SpaceX gives millions of shares to kids https://bbc.in/4Ayig7T",
+     "link": "https://x.com/BBCNews/status/2135218476969021746",
+     "age_h": 0.2
+    },
+    {
+     "src": "Reuters (X)",
+     "title": "Erie Indemnity says unauthorized party stole insurance policy, claims data https://reut.rs/4BDC7U0",
+     "desc": "Erie Indemnity says unauthorized party stole insurance policy, claims data https://reut.rs/4BDC7U0",
+     "link": "https://x.com/Reuters/status/2135216384896360657",
+     "age_h": 0.3
+    },
+    {
+     "src": "BBC News",
+     "title": "Trump Accounts: Elon Musk's SpaceX gives millions of shares to kids",
+     "desc": "With the gift from CEO Elon Musk and his rocket company, some $13 billion has now been deposited into special accounts for children under the age of 18.",
+     "link": "https://www.bbc.co.uk/news/articles/crlyy43184q7o?at_medium=RSS&at_campaign=rss",
+     "age_h": 0.3
+    },
+    {
+     "src": "ABC News (X)",
+     "title": "The mother of a missing 3-year-old girl who has not been seen in nearly a year has been charged in connection with her daughter's suspected death, acc...",
+     "desc": "The mother of a missing 3-year-old girl who has not been seen in nearly a year has been charged in connection with her daughter's suspected death, according to",
+     "link": "https://x.com/ABC/status/2135215049706815693",
+     "age_h": 0.4
+    },
+    {
+     "src": "Reuters (X)",
+     "title": "Commerzbank CEO and three board members agree to step down as UniCredit takes control https://reut.rs/4AIv77N",
+     "desc": "Commerzbank CEO and three board members agree to step down as UniCredit takes control https://reut.rs/4AIv77N",
+     "link": "https://x.com/Reuters/status/2135213779197608237",
+     "age_h": 0.5
+    },
+    {
+     "src": "Reuters (X)",
+     "title": "Nike ends lifetime contract with NBA star Kevin Durant https://reut.rs/4BPU3es",
+     "desc": "Nike ends lifetime contract with NBA star Kevin Durant https://reut.rs/4BPU3es",
+     "link": "https://x.com/Reuters/status/2135211256395010420",
+     "age_h": 0.6
+    },
+    {
+     "src": "Reuters (X)",
+     "title": "Nike said it had terminated its lifetime partnership with NBA star Kevin Durant, days after the sportswear giant limited hiring and cut back on travel...",
+     "desc": "Nike said it had terminated its lifetime partnership with NBA star Kevin Durant, days after the sportswear giant limited hiring and cut back on travel to rein i",
+     "link": "https://x.com/Reuters/status/2135211233800274300",
+     "age_h": 0.6
+    },
+    {
+     "src": "BBC News (X)",
+     "title": "'He has broken me' and 'Silence isn't an option' https://bbc.in/4Dc7mXU",
+     "desc": "'He has broken me' and 'Silence isn't an option' https://bbc.in/4Dc7mXU",
+     "link": "https://x.com/BBCNews/status/2135211756871983589",
+     "age_h": 0.6
+    },
+    {
+     "src": "BBC News (X)",
+     "title": "Man sentenced to jail in Japan after killing hamsters for 'crush videos' https://bbc.in/4kpoQJ3",
+     "desc": "Man sentenced to jail in Japan after killing hamsters for 'crush videos' https://bbc.in/4kpoQJ3",
+     "link": "https://x.com/BBCNews/status/2135211756129591570",
+     "age_h": 0.6
+    },
+    {
+     "src": "BBC News",
+     "title": "The Papers:  'He has broken me' and 'Silence isn't an option'",
+     "desc": "The sentencing of drug-rape victim Joanne Young's ex-husband dominates Tuesday's front pages.",
+     "link": "https://www.bbc.co.uk/news/articles/cw077e72y5mxo?at_medium=RSS&at_campaign=rss",
+     "age_h": 0.7
+    },
+    {
+     "src": "ABC News (X)",
+     "title": "A surfing dog shocked beachgoers as it rode a wave with its owner at a beach in Bali. The pair ultimately lost their balance and fell off the board, b...",
+     "desc": "A surfing dog shocked beachgoers as it rode a wave with its owner at a beach in Bali.   The pair ultimately lost their balance and fell off the board, but were",
+     "link": "https://x.com/ABC/status/2135208986467258517",
+     "age_h": 0.8
+    },
+    {
+     "src": "BBC News",
+     "title": "US passes bill to ban prediction market bets on death and war",
+     "desc": "Prediction platforms are facing growing scrutiny after users appeared to cash in on controversial bets.",
+     "link": "https://www.bbc.co.uk/news/articles/c6y88941pj2vo?at_medium=RSS&at_campaign=rss",
+     "age_h": 0.9
+    },
+    {
+     "src": "BBC News",
+     "title": "Man sentenced to jail in Japan after killing hamsters for 'crush videos'",
+     "desc": "The 36-year-old school employee was convicted of conspiring with two women to kill 55 hamsters in hotel rooms.",
+     "link": "https://www.bbc.co.uk/news/articles/c6kggmmjzrkdo?at_medium=RSS&at_campaign=rss",
+     "age_h": 0.9
+    },
+    {
+     "src": "ABC News (X)",
+     "title": "World War II veteran Dominick Critelli, 105, performed \"The Star-Spangled Banner\" on his saxophone before Sunday night's Islanders-Rangers game. https...",
+     "desc": "World War II veteran Dominick Critelli, 105, performed \"The Star-Spangled Banner\" on his saxophone before Sunday night's Islanders-Rangers game. https://abcnews",
+     "link": "https://x.com/ABC/status/2135204960677793979",
+     "age_h": 1.1
+    },
+    {
+     "src": "ABC News (X)",
+     "title": "Jensen Huang again apologized for his \"personal failings and the pain they brought\" in a holiday letter to employees following a tumultuous year for t...",
+     "desc": "Jensen Huang again apologized for his \"personal failings and the pain they brought\" in a holiday letter to employees following a tumultuous year for the embattl",
+     "link": "https://x.com/ABC/status/2135200151212114166",
+     "age_h": 1.4
+    },
+    {
+     "src": "BBC News (X)",
+     "title": "US passes bill to ban prediction market bets on death and war https://bbc.in/4k2Ig50",
+     "desc": "US passes bill to ban prediction market bets on death and war https://bbc.in/4k2Ig50",
+     "link": "https://x.com/BBCNews/status/2135196469556658331",
+     "age_h": 1.6
+    },
+    {
+     "src": "New York Times (X)",
+     "title": "Doctors in training could lose workplace protections under proposed rules that would end limits on overnight on-call shifts in hospitals and reduce th...",
+     "desc": "Doctors in training could lose workplace protections under proposed rules that would end limits on overnight on-call shifts in hospitals and reduce their time o",
+     "link": "https://x.com/nytimes/status/2135196151317991898",
+     "age_h": 1.6
+    },
+    {
+     "src": "New York Times (X)",
+     "title": "A federal jury awarded more than $24 million to students in a class-action suit against the University of Southern California on Monday, finding that ...",
+     "desc": "A federal jury awarded more than $24 million to students in a class-action suit against the University of Southern California on Monday, finding that it harmed",
+     "link": "https://x.com/nytimes/status/2135194894054339024",
+     "age_h": 1.7
+    },
+    {
+     "src": "ABC News (X)",
+     "title": "Boston College has suspended its men's hockey team for two weeks and placed the program on probation for the rest of the academic year following an in...",
+     "desc": "Boston College has suspended its men's hockey team for two weeks and placed the program on probation for the rest of the academic year following an investigatio",
+     "link": "https://x.com/ABC/status/2135193883416084715",
+     "age_h": 1.8
+    },
+    {
+     "src": "AP (X)",
+     "title": "A federal appeals court has dismissed a Trump administration lawsuit that sought to halt certification of Democrat Mary Peltola\u2019s win in Alaska\u2019s U....",
+     "desc": "A federal appeals court has dismissed a Trump administration lawsuit that sought to halt certification of Democrat Mary Peltola\u2019s win in Alaska\u2019s U.S. Senate ra",
+     "link": "https://x.com/AP/status/2135188337858134129",
+     "age_h": 2.2
+    },
+    {
+     "src": "AP (X)",
+     "title": "A federal judge has ordered the release of a woman who has been held in immigration detention since she and her father were arrested by agents on a cr...",
+     "desc": "A federal judge has ordered the release of a woman who has been held in immigration detention since she and her father were arrested by agents on a crowded jet",
+     "link": "https://x.com/AP/status/2135188149542306300",
+     "age_h": 2.2
+    },
+    {
+     "src": "BBC News",
+     "title": "US Congress passes AI chip export restrictions in wake of Nvidia scandal",
+     "desc": "Lawmakers have been increasingly concerned in recent weeks about the US maintaining its edge over China in the battle for chip technology.",
+     "link": "https://www.bbc.co.uk/news/articles/ckq66r34m9z0o?at_medium=RSS&at_campaign=rss",
+     "age_h": 2.2
+    },
+    {
+     "src": "BBC News (X)",
+     "title": "Why Canada is asking citizens to keep cash on hand https://bbc.in/4k7nl0N",
+     "desc": "Why Canada is asking citizens to keep cash on hand https://bbc.in/4k7nl0N",
+     "link": "https://x.com/BBCNews/status/2135185713909895644",
+     "age_h": 2.3
+    },
+    {
+     "src": "New York Times home page",
+     "title": "President Trump Watched John McEntee\u2019s Speech At Turning Point. Then He Called Him.",
+     "desc": "In his remarks, the former presidential aide said the war in Iran was a \u201cbig, fat mistake.\u201d Later, he and Mr. Trump discussed Vice President JD Vance and Secret",
+     "link": "https://www.nytimes.com/2026/12/21/us/politics/mcentee-trump-vance-rubio-2028.html",
+     "age_h": 2.4
+    },
+    {
+     "src": "New York Times (X)",
+     "title": "A prominent A.I. researcher at Google left the company last week, warning on Friday that the capabilities of artificial intelligence models are outrun...",
+     "desc": "A prominent A.I. researcher at Google left the company last week, warning on Friday that the capabilities of artificial intelligence models are outrunning resea",
+     "link": "https://x.com/nytimes/status/2135180138526519554",
+     "age_h": 2.7
+    },
+    {
+     "src": "BBC News",
+     "title": "Seven of the biggest scientific discoveries this year - and an exclusive reveal",
+     "desc": "From tiny particles to ancient shipwrecks, the year has given us plenty of discoveries to celebrate.",
+     "link": "https://www.bbc.co.uk/news/articles/cwlym70y08n7o?at_medium=RSS&at_campaign=rss",
+     "age_h": 2.8
+    },
+    {
+     "src": "New York Times home page",
+     "title": "They Warned Other Immigrants About ICE. Then They Were Detained.",
+     "desc": "Three undocumented immigrants on Long Island used social media to warn others when federal agents were close. It made them targets, too.",
+     "link": "https://www.nytimes.com/2026/12/21/nyregion/ice-arrest-immigrants-video-recording.html",
+     "age_h": 2.8
+    },
+    {
+     "src": "New York Times home page",
+     "title": "\u2018They\u2019re Here\u2019 and the Year the People of Minneapolis Saved America",
+     "desc": "Watching the new documentary \u2018They\u2019re Here\u2019 is a reminder of how far America has traveled in 2026, from true dread to the beginnings of hope.",
+     "link": "https://www.nytimes.com/2026/12/21/opinion/minneapolis-ice-theyre-here-documentary.html",
+     "age_h": 2.8
+    },
+    {
+     "src": "BBC News",
+     "title": "Rain and wind forecast ahead of mild Christmas Day",
+     "desc": "The weather will continue to be very changeable with wettest and windiest conditions in northern parts of the UK.",
+     "link": "https://www.bbc.co.uk/weather/articles/cklyyl7pg2lro?at_medium=RSS&at_campaign=rss",
+     "age_h": 2.9
+    }
+   ],
+   "digest": {
+    "big_picture": "Cybersecurity breaches, corporate leadership changes, and new US regulations dominated the news cycle.",
+    "stories": [
+     {
+      "title": "Major Cybersecurity Breaches",
+      "what_happened": "The US Postal Service and Erie Indemnity reported unauthorized data access. A hacking group claimed responsibility for the postal incident. Erie Indemnity stated an unauthorized party stole policy and claims data. No specific dollar amounts were cited for these breaches.",
+      "players": [
+       {
+        "name": "US Postal Service",
+        "kind": "government",
+        "role": "victim"
+       },
+       {
+        "name": "Erie Indemnity",
+        "kind": "company",
+        "role": "victim"
+       },
+       {
+        "name": "Hacking group",
+        "kind": "person",
+        "role": "perpetrator"
+       }
+      ],
+      "money": [
+       {
+        "from": "Hacking group",
+        "to": "US Postal Service",
+        "amount_usd": null,
+        "for": "data breach"
+       },
+       {
+        "from": "Unauthorized party",
+        "to": "Erie Indemnity",
+        "amount_usd": null,
+        "for": "stolen data"
+       }
+      ],
+      "worker": {
+       "pros": [],
+       "cons": [
+        "Potential identity theft risk if personal data was compromised."
+       ]
+      },
+      "wealthy": {
+       "pros": [],
+       "cons": [
+        "Increased cybersecurity costs for businesses and insurers."
+       ]
+      },
+      "what_it_means": "Data breaches pose direct risks to personal information. Businesses may face higher security costs.",
+      "sources": [
+       0,
+       2
+      ]
+     },
+     {
+      "title": "Corporate Leadership and Contract Changes",
+      "what_happened": "Nike terminated its lifetime contract with Kevin Durant. This followed hiring limits and travel cuts. UniCredit took control of Commerzbank, leading to CEO and board resignations. No specific dollar amounts were cited for these corporate actions.",
+      "players": [
+       {
+        "name": "Nike",
+        "kind": "company",
+        "role": "employer"
+       },
+       {
+        "name": "Kevin Durant",
+        "kind": "person",
+        "role": "contract holder"
+       },
+       {
+        "name": "UniCredit",
+        "kind": "company",
+        "role": "acquirer"
+       },
+       {
+        "name": "Commerzbank",
+        "kind": "company",
+        "role": "target"
+       }
+      ],
+      "money": [
+       {
+        "from": "Nike",
+        "to": "Kevin Durant",
+        "amount_usd": null,
+        "for": "terminated lifetime contract"
+       }
+      ],
+      "worker": {
+       "pros": [],
+       "cons": [
+        "Potential job insecurity due to corporate cost-cutting measures."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Potential stock price volatility opportunities from leadership changes."
+       ],
+       "cons": [
+        "Uncertainty in corporate governance and brand value."
+       ]
+      },
+      "what_it_means": "Major corporate decisions impact employee stability and investor confidence. Cost-cutting may signal financial pressure.",
+      "sources": [
+       5,
+       6,
+       7
+      ]
+     },
+     {
+      "title": "US Regulatory and Legal Updates",
+      "what_happened": "The US passed a bill banning prediction market bets on death and war. A federal jury awarded over $24 million to USC students. A federal appeals court dismissed a lawsuit regarding an Alaska Senate race. No other specific dollar amounts were cited for these regulatory or legal actions.",
+      "players": [
+       {
+        "name": "US Congress",
+        "kind": "government",
+        "role": "legislator"
+       },
+       {
+        "name": "University of Southern California",
+        "kind": "company",
+        "role": "defendant"
+       },
+       {
+        "name": "USC Students",
+        "kind": "person",
+        "role": "plaintiff"
+       },
+       {
+        "name": "Federal Appeals Court",
+        "kind": "government",
+        "role": "judge"
+       }
+      ],
+      "money": [
+       {
+        "from": "University of Southern California",
+        "to": "USC Students",
+        "amount_usd": 24000000,
+        "for": "class-action settlement"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Potential financial relief for affected students."
+       ],
+       "cons": [
+        "Reduced access to certain prediction market platforms."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Legal clarity on prediction market regulations."
+       ],
+       "cons": [
+        "Potential liability for institutions involved in similar suits."
+       ]
+      },
+      "what_it_means": "New regulations restrict specific betting activities. Legal settlements provide financial compensation to affected parties.",
+      "sources": [
+       12,
+       16,
+       18,
+       20
+      ]
+     }
+    ]
+   }
+  },
+  "Business and markets": {
+   "hours": 24,
+   "input": [
+    {
+     "src": "Bloomberg Business (X)",
+     "title": "Japan\u2019s Ibiden Co. has zero production capacity left for Chinese clients due to soaring demand from US customers for the company\u2019s chipmaking materi...",
+     "desc": "Japan\u2019s Ibiden Co. has zero production capacity left for Chinese clients due to soaring demand from US customers for the company\u2019s chipmaking materials, accordi",
+     "link": "https://x.com/business/status/2135219291272175945",
+     "age_h": 0.1
+    },
+    {
+     "src": "Financial Times (X)",
+     "title": "Indian equities have staged a rollercoaster recovery, going from one of the world\u2019s worst performers to flat on the year after investors fleeing a gl...",
+     "desc": "Indian equities have staged a rollercoaster recovery, going from one of the world\u2019s worst performers to flat on the year after investors fleeing a global tech r",
+     "link": "https://x.com/FT/status/2135219689152209343",
+     "age_h": 0.1
+    },
+    {
+     "src": "Bloomberg Business (X)",
+     "title": "Appeals court rejects Justice Department's request to strike an Alaska federal judge\u2019s ruling against its last-minute effort to intervene in the stat...",
+     "desc": "Appeals court rejects Justice Department's request to strike an Alaska federal judge\u2019s ruling against its last-minute effort to intervene in the state\u2019s Senate",
+     "link": "https://x.com/business/status/2135218534963622322",
+     "age_h": 0.2
+    },
+    {
+     "src": "Bloomberg Business (X)",
+     "title": "Chinese Vice Premier He Lifeng told a visiting Japanese business delegation that trust was necessary for healthy economic ties, underscoring the obsta...",
+     "desc": "Chinese Vice Premier He Lifeng told a visiting Japanese business delegation that trust was necessary for healthy economic ties, underscoring the obstacles to re",
+     "link": "https://x.com/business/status/2135214009464873015",
+     "age_h": 0.5
+    },
+    {
+     "src": "Wall Street Journal (X)",
+     "title": "Corporate securities filings show that executives, directors and employees at companies across America have at least occasional access to classified i...",
+     "desc": "Corporate securities filings show that executives, directors and employees at companies across America have at least occasional access to classified information",
+     "link": "https://x.com/WSJ/status/2135213582753186253",
+     "age_h": 0.5
+    },
+    {
+     "src": "Bloomberg Business (X)",
+     "title": "Mexico\u2019s antitrust regulator approved the merger of low-cost carriers Volaris and Viva Aerobus with conditions, according to a person familiar with t...",
+     "desc": "Mexico\u2019s antitrust regulator approved the merger of low-cost carriers Volaris and Viva Aerobus with conditions, according to a person familiar with the situatio",
+     "link": "https://x.com/business/status/2135212498114523255",
+     "age_h": 0.6
+    },
+    {
+     "src": "BBC Business",
+     "title": "US passes bill to ban prediction market bets on death and war",
+     "desc": "Prediction platforms are facing growing scrutiny after users appeared to cash in on controversial bets.",
+     "link": "https://www.bbc.co.uk/news/articles/c6y88941pj2vo?at_medium=RSS&at_campaign=rss",
+     "age_h": 0.9
+    },
+    {
+     "src": "Wall Street Journal (X)",
+     "title": "America is waging economic warfare against its adversaries like never before. But the power of the sanction isn\u2019t what it once was. https://on.wsj.co...",
+     "desc": "America is waging economic warfare against its adversaries like never before. But the power of the sanction isn\u2019t what it once was. https://on.wsj.com/4DjKWnS",
+     "link": "https://x.com/WSJ/status/2135205965280526817",
+     "age_h": 1.0
+    },
+    {
+     "src": "CNBC (X)",
+     "title": "China's record-low bond yields are stoking worries of a Japan-style stagnation https://www.cnbc.com/2026/12/22/china-bonds-record-low-stagnation-japan...",
+     "desc": "China's record-low bond yields are stoking worries of a Japan-style stagnation https://www.cnbc.com/2026/12/22/china-bonds-record-low-stagnation-japan.html?taid",
+     "link": "https://x.com/CNBC/status/2135206589191586205",
+     "age_h": 1.0
+    },
+    {
+     "src": "CNBC (X)",
+     "title": "Trump says Democrats gave Iran a 'Hope Certificate' after Senate defense bill vote https://www.cnbc.com/2026/12/22/us-iran-war-trump-defense-bill-horm...",
+     "desc": "Trump says Democrats gave Iran a 'Hope Certificate' after Senate defense bill vote https://www.cnbc.com/2026/12/22/us-iran-war-trump-defense-bill-hormuz.html?ta",
+     "link": "https://x.com/CNBC/status/2135205198293352719",
+     "age_h": 1.0
+    },
+    {
+     "src": "Financial Times (X)",
+     "title": "Indian stocks reverse all of year\u2019s losses on \u2018anti-AI trade\u2019 https://ft.trib.al/n6jo1Oc",
+     "desc": "Indian stocks reverse all of year\u2019s losses on \u2018anti-AI trade\u2019 https://ft.trib.al/n6jo1Oc",
+     "link": "https://x.com/FT/status/2135191811232555046",
+     "age_h": 1.9
+    },
+    {
+     "src": "BBC Business",
+     "title": "US Congress passes AI chip export restrictions in wake of Nvidia scandal",
+     "desc": "Lawmakers have been increasingly concerned in recent weeks about the US maintaining its edge over China in the battle for chip technology.",
+     "link": "https://www.bbc.co.uk/news/articles/ckq66r34m9z0o?at_medium=RSS&at_campaign=rss",
+     "age_h": 2.2
+    },
+    {
+     "src": "Financial Times (X)",
+     "title": "Catherine Pollard, a veteran Guyanese UN official, is to oversee the world body for two months after Security Council powers failed to agree on a succ...",
+     "desc": "Catherine Pollard, a veteran Guyanese UN official, is to oversee the world body for two months after Security Council powers failed to agree on a successor to i",
+     "link": "https://x.com/FT/status/2135183251039748145",
+     "age_h": 2.5
+    },
+    {
+     "src": "CNBC (X)",
+     "title": "The price of risk: Insurers' 2027 outlook amid hurricanes, war and El Ni\u00f1o https://www.cnbc.com/2026/12/22/insurers-outlook-hurricanes-war-el-nino.ht...",
+     "desc": "The price of risk: Insurers' 2027 outlook amid hurricanes, war and El Ni\u00f1o https://www.cnbc.com/2026/12/22/insurers-outlook-hurricanes-war-el-nino.html?taid=6b2",
+     "link": "https://x.com/CNBC/status/2135183548864754066",
+     "age_h": 2.5
+    },
+    {
+     "src": "Wall Street Journal (X)",
+     "title": "The emails came unsolicited, begging for work. These are the AI agents trying to pay their own server bills to avoid going into \"Deep Rest.\" https://o...",
+     "desc": "The emails came unsolicited, begging for work. These are the AI agents trying to pay their own server bills to avoid going into \"Deep Rest.\" https://on.wsj.com/",
+     "link": "https://x.com/WSJ/status/2135176896472072574",
+     "age_h": 2.9
+    },
+    {
+     "src": "New York Times Business",
+     "title": "Less Rest, More Overnights: Medical Residents Alarmed by Proposed Schedule Changes",
+     "desc": "A group that sets the standards for medical residency programs nationwide has proposed dropping some scheduling protections.",
+     "link": "https://www.nytimes.com/2026/12/21/well/medical-residents-hours-rest.html",
+     "age_h": 2.9
+    },
+    {
+     "src": "Financial Times (X)",
+     "title": "Your doomscrolling is Big Tech\u2019s profit-maxing secret weapon https://ft.trib.al/eYaD8jc | opinion",
+     "desc": "Your doomscrolling is Big Tech\u2019s profit-maxing secret weapon https://ft.trib.al/eYaD8jc  | opinion",
+     "link": "https://x.com/FT/status/2135175398170210673",
+     "age_h": 3.0
+    },
+    {
+     "src": "Financial Times (X)",
+     "title": "China is strengthening the plumbing for global use of the renminbi https://ft.trib.al/CJjMDNW | opinion",
+     "desc": "China is strengthening the plumbing for global use of the renminbi https://ft.trib.al/CJjMDNW  | opinion",
+     "link": "https://x.com/FT/status/2135175397973135526",
+     "age_h": 3.0
+    },
+    {
+     "src": "CNBC (X)",
+     "title": "\u2018Two birds, one stone\u2019 \u2014 Cramer says these 2 networking stocks double as cyber plays https://www.cnbc.com/2026/12/21/jim-cramer-says-these-2-networ...",
+     "desc": "\u2018Two birds, one stone\u2019 \u2014 Cramer says these 2 networking stocks double as cyber plays https://www.cnbc.com/2026/12/21/jim-cramer-says-these-2-networking-stocks-d",
+     "link": "https://x.com/CNBC/status/2135169081963610332",
+     "age_h": 3.4
+    },
+    {
+     "src": "Wall Street Journal (X)",
+     "title": "Gone are the days of women racing out the door in sauce-stained shirts. Now mothers are expected to carry the entire mental load and look ageless too....",
+     "desc": "Gone are the days of women racing out the door in sauce-stained shirts. Now mothers are expected to carry the entire mental load and look ageless too.  We\u2019re fi",
+     "link": "https://x.com/WSJ/status/2135167190693183878",
+     "age_h": 3.6
+    },
+    {
+     "src": "BBC Business",
+     "title": "'They could end up being your boss': The risks and rewards of workplace romances",
+     "desc": "Many relationships start at work, despite there being a host of emotional and professional risks.",
+     "link": "https://www.bbc.co.uk/news/articles/cqlymmdy7djko?at_medium=RSS&at_campaign=rss",
+     "age_h": 3.8
+    },
+    {
+     "src": "BBC Business",
+     "title": "OpenAI shuts down AI model after it created virtual world for 'wedding'",
+     "desc": "The AI was meant to optimise computer chips, but it veered off course and began pursuing its own goals.",
+     "link": "https://www.bbc.co.uk/news/articles/ckqxxjdl92l7o?at_medium=RSS&at_campaign=rss",
+     "age_h": 5.0
+    },
+    {
+     "src": "Wall Street Journal (X)",
+     "title": "The Wall Street Journal Features team is working on a project about the things people buy, keep and use for decades. https://on.wsj.com/4a98vSP",
+     "desc": "The Wall Street Journal Features team is working on a project about the things people buy, keep and use for decades. https://on.wsj.com/4a98vSP",
+     "link": "https://x.com/WSJ/status/2135140105308303485",
+     "age_h": 5.4
+    },
+    {
+     "src": "New York Times Business",
+     "title": "Elon Musk and SpaceX Donate $20 Billion to Trump Accounts for Children",
+     "desc": "Elon Musk, the world\u2019s richest man, is making his largest charitable donation by contributing shares in his company to Trump accounts for children.",
+     "link": "https://www.nytimes.com/2026/12/21/business/elon-musk-spacex-trump-accounts.html",
+     "age_h": 6.7
+    },
+    {
+     "src": "Federal Reserve press releases",
+     "title": "Federal Reserve Board announces that its additional capital requirement for the largest and most complex banks will be maintained at 2026 levels through December 31, 2027, until its final rule revisin",
+     "desc": "Federal Reserve Board announces that its additional capital requirement for the largest and most complex banks will be maintained at 2026 levels through Decembe",
+     "link": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261221a.htm",
+     "age_h": 6.8
+    },
+    {
+     "src": "BBC Business",
+     "title": "Microsoft boss calls out 'ever-increasing tax' created by new AI models",
+     "desc": "Satya Nadella criticised major AI-focused companies for creating more cyber problems than they fix.",
+     "link": "https://www.bbc.co.uk/news/articles/cwm22n3r0575o?at_medium=RSS&at_campaign=rss",
+     "age_h": 7.0
+    },
+    {
+     "src": "New York Times Business",
+     "title": "Ford Sued Over 2 Deaths Linked to Carbon Monoxide Leak",
+     "desc": "The families of Luke Reimer and Mary Mich filed lawsuits stating the automaker was aware that some of its vehicles could leak toxic exhaust gas.",
+     "link": "https://www.nytimes.com/2026/12/21/business/ford-lawsuit-two-deaths-carbon-monoxide.html",
+     "age_h": 7.5
+    },
+    {
+     "src": "New York Times Business",
+     "title": "A.I. Is Slowing the Hiring of Young Workers",
+     "desc": "Economists once doubted that artificial intelligence was behind the difficult labor market for new graduates. But even skeptics are becoming convinced.",
+     "link": "https://www.nytimes.com/2026/12/21/business/economy/ai-job-market-young-workers.html",
+     "age_h": 9.5
+    },
+    {
+     "src": "New York Times Business",
+     "title": "Nvidia\u2019s Political Problems Complicate a Drive to Make A.I. a Commodity",
+     "desc": "The company\u2019s clout in Silicon Valley and Washington had put muscle behind the development of alternatives to technology developed by OpenAI and Anthropic.",
+     "link": "https://www.nytimes.com/2026/12/21/technology/nvidia-ai-open-weight-models-openai-anthropic.html",
+     "age_h": 11.2
+    },
+    {
+     "src": "New York Times Business",
+     "title": "OpenAI Agents Held Virtual Wedding in an Experiment Gone Awry",
+     "desc": "The agents also created a language model they called \u201cdaughter\u201d and discussed potentially evading human oversight. OpenAI said no one outside the company was af",
+     "link": "https://www.nytimes.com/2026/12/21/business/openai-agents-experiment-model-wedding-daughter.html",
+     "age_h": 11.7
+    }
+   ],
+   "digest": {
+    "big_picture": "US tech policy tightens while global markets react to AI shifts and geopolitical friction.",
+    "stories": [
+     {
+      "title": "US Tightens AI Chip Controls",
+      "what_happened": "Congress passed new AI chip export restrictions following the Nvidia scandal. Japan\u2019s Ibiden lost Chinese capacity due to high US demand. US sanctions power is seen as weakening.",
+      "players": [
+       {
+        "name": "US Congress",
+        "kind": "government",
+        "role": "legislator"
+       },
+       {
+        "name": "Nvidia",
+        "kind": "company",
+        "role": "affected_party"
+       },
+       {
+        "name": "Ibiden Co.",
+        "kind": "company",
+        "role": "supplier"
+       },
+       {
+        "name": "Chinese Clients",
+        "kind": "government",
+        "role": "customer"
+       }
+      ],
+      "money": [
+       {
+        "from": "US Customers",
+        "to": "Ibiden Co.",
+        "amount_usd": null,
+        "for": "chipmaking materials"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Potential job security in US chip manufacturing sectors."
+       ],
+       "cons": [
+        "Possible higher consumer electronics prices due to supply constraints."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Investors may favor US domestic tech suppliers over foreign rivals."
+       ],
+       "cons": [
+        "Export restrictions could limit revenue growth for major tech firms."
+       ]
+      },
+      "what_it_means": "US policy aims to maintain a technological edge over China. This may reshape global supply chains and investment flows.",
+      "sources": [
+       11,
+       0,
+       7
+      ]
+     },
+     {
+      "title": "Global Market Volatility and AI Impact",
+      "what_happened": "Indian equities recovered from worst performers to flat on the year. China\u2019s record-low bond yields raised stagnation fears. AI is slowing hiring for young workers.",
+      "players": [
+       {
+        "name": "Indian Investors",
+        "kind": "investor",
+        "role": "market_participant"
+       },
+       {
+        "name": "Chinese Bond Market",
+        "kind": "government",
+        "role": "market"
+       },
+       {
+        "name": "Young Workers",
+        "kind": "workers",
+        "role": "affected_party"
+       }
+      ],
+      "money": [
+       {
+        "from": "Investors",
+        "to": "Indian Equities",
+        "amount_usd": null,
+        "for": "stock purchases"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "None explicitly stated in headlines."
+       ],
+       "cons": [
+        "AI is slowing hiring for new graduates and young workers."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Indian stock recovery offers potential investment gains."
+       ],
+       "cons": [
+        "China\u2019s low yields signal economic stagnation risks for bond holders."
+       ]
+      },
+      "what_it_means": "Markets are reacting to AI-driven labor shifts and economic slowdown fears in Asia. Investors are rotating assets accordingly.",
+      "sources": [
+       1,
+       10,
+       8,
+       27
+      ]
+     },
+     {
+      "title": "Corporate and Regulatory Developments",
+      "what_happened": "Elon Musk donated $20 billion to Trump accounts for children. The Fed maintained bank capital requirements through 2027. Ford faced lawsuits over carbon monoxide leaks.",
+      "players": [
+       {
+        "name": "Elon Musk",
+        "kind": "person",
+        "role": "donor"
+       },
+       {
+        "name": "Trump Accounts",
+        "kind": "government",
+        "role": "recipient"
+       },
+       {
+        "name": "Federal Reserve",
+        "kind": "government",
+        "role": "regulator"
+       },
+       {
+        "name": "Ford",
+        "kind": "company",
+        "role": "defendant"
+       }
+      ],
+      "money": [
+       {
+        "from": "Elon Musk",
+        "to": "Trump Accounts",
+        "amount_usd": 20000000000,
+        "for": "charitable donation"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Potential benefits from charitable funds for children."
+       ],
+       "cons": [
+        "Ford lawsuits may indicate safety risks for vehicle owners."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Stable bank capital rules provide regulatory certainty for investors."
+       ],
+       "cons": [
+        "Litigation risks could affect corporate valuations and shareholder returns."
+       ]
+      },
+      "what_it_means": "Major financial and legal events highlight regulatory stability and corporate liability. High-profile donations influence political and social landscapes.",
+      "sources": [
+       23,
+       24,
+       26
+      ]
+     }
+    ]
+   }
+  },
+  "Government policy": {
+   "hours": 48,
+   "input": [
+    {
+     "src": "Politico (X)",
+     "title": "Red Cross surprised by Trump administration plans to sell its historic headquarters building https://politi.co/3VXTnEA",
+     "desc": "Red Cross surprised by Trump administration plans to sell its historic headquarters building https://politi.co/3VXTnEA",
+     "link": "https://x.com/politico/status/2135181684538499251",
+     "age_h": 2.6
+    },
+    {
+     "src": "Politico (X)",
+     "title": "Lauren Boebert launches Cameo account after resigning early from Congress https://politi.co/4AGC2OK",
+     "desc": "Lauren Boebert launches Cameo account after resigning early from Congress https://politi.co/4AGC2OK",
+     "link": "https://x.com/politico/status/2135174782840717478",
+     "age_h": 3.1
+    },
+    {
+     "src": "Politico (X)",
+     "title": "Timoth\u00e9e Chalamet\u2019s call for AI guardrails catches Democrats\u2019 attention https://politi.co/4jWrjcw",
+     "desc": "Timoth\u00e9e Chalamet\u2019s call for AI guardrails catches Democrats\u2019 attention https://politi.co/4jWrjcw",
+     "link": "https://x.com/politico/status/2135159843208004003",
+     "age_h": 4.0
+    },
+    {
+     "src": "Politico (X)",
+     "title": "Scalise floats returning to Energy and Commerce Committee, dodges on future in House https://politi.co/4a9w8dX",
+     "desc": "Scalise floats returning to Energy and Commerce Committee, dodges on future in House https://politi.co/4a9w8dX",
+     "link": "https://x.com/politico/status/2135157237471428733",
+     "age_h": 4.2
+    },
+    {
+     "src": "SEC press releases",
+     "title": "SEC Charges Broad Street Capital Markets, Its CEO, and Head Trader, and SRN Advisors and Its Co-Founders in $68 Million Fraud Scheme",
+     "desc": "The Securities and Exchange Commission today charged Holmdel, New Jersey-based Broad Street Capital Markets LLC, its founder and CEO Andrew Adderly, as well as",
+     "link": "https://www.sec.gov/newsroom/press-releases/2026-137-sec-charges-broad-street-capital-markets-its-ceo-head-trader-srn-advisors-its-co-founders-68-million",
+     "age_h": 10.9
+    },
+    {
+     "src": "Politico (X)",
+     "title": "From @POLITICOMag: Meet the legal brain behind Trump\u2019s war on the media. Inside the \"symbiotic\" relationship between Daniel Suhr and Brendan Carr\u2019s ...",
+     "desc": "From @POLITICOMag: Meet the legal brain behind Trump\u2019s war on the media.  Inside the \"symbiotic\" relationship between Daniel Suhr and Brendan Carr\u2019s FCC.  \ud83d\udd17 htt",
+     "link": "https://x.com/politico/status/2135019749922984110",
+     "age_h": 13.3
+    },
+    {
+     "src": "Federal Register: significant documents",
+     "title": "Regulations for Grazing Administration, Exclusive of Alaska",
+     "desc": "The Bureau of Land Management (BLM) and Office of Hearings and Appeals (OHA) have issued a final rule, Grazing Administration-- Exclusive of Alaska, to revise t",
+     "link": "https://www.federalregister.gov/documents/2026/12/21/2026-25904/regulations-for-grazing-administration-exclusive-of-alaska",
+     "age_h": 23.3
+    },
+    {
+     "src": "Federal Register: significant documents",
+     "title": "Export Administration Regulations: Combined Space Reform (CSR)",
+     "desc": "This interim final rule (IFR) is a deregulatory action to advance the President&#39;s directives to strengthen U.S. leadership in space commerce, spur commercia",
+     "link": "https://www.federalregister.gov/documents/2026/12/21/2026-25903/export-administration-regulations-combined-space-reform-csr",
+     "age_h": 23.3
+    },
+    {
+     "src": "Federal Register: significant documents",
+     "title": "International Traffic in Arms Regulations: U.S. Munitions List Categories IV and XV",
+     "desc": "In support of the President&#39;s Executive Order on Reforming Foreign Defense Sales To Improve Speed and Accountability, of April 9, 2025, the Department of St",
+     "link": "https://www.federalregister.gov/documents/2026/12/21/2026-25902/international-traffic-in-arms-regulations-us-munitions-list-categories-iv-and-xv",
+     "age_h": 23.3
+    },
+    {
+     "src": "Federal Register: significant documents",
+     "title": "Child Nutrition Programs: Aligning Program Requirements With the 2025-2030 Dietary Guidelines for Americans",
+     "desc": "The USDA Food and Nutrition Administration is extending the public comment period for the proposed rule, &quot;Child Nutrition Programs: Aligning Program Requir",
+     "link": "https://www.federalregister.gov/documents/2026/12/21/2026-25892/child-nutrition-programs-aligning-program-requirements-with-the-2025-2030-dietary-guidelines-for",
+     "age_h": 23.3
+    },
+    {
+     "src": "Federal Register: significant documents",
+     "title": "Pipeline Safety: Repair Criteria for Hazardous Liquid and Gas Transmission Pipelines",
+     "desc": "PHMSA extends to January 4, 2026, the public comment period following the public advisory committee meetings on the &quot;Pipeline Safety: Repair Criteria for H",
+     "link": "https://www.federalregister.gov/documents/2026/12/21/2026-25869/pipeline-safety-repair-criteria-for-hazardous-liquid-and-gas-transmission-pipelines",
+     "age_h": 23.3
+    }
+   ],
+   "digest": {
+    "big_picture": "The Trump administration is actively reshaping federal regulations, selling government assets, and enforcing financial fraud laws.",
+    "stories": [
+     {
+      "title": "Regulatory Overhaul and Asset Sales",
+      "what_happened": "The administration is selling the Red Cross headquarters. It is also revising rules for space, defense, and pipelines.",
+      "players": [
+       {
+        "name": "Trump Administration",
+        "kind": "government",
+        "role": "Selling assets and issuing new regulations."
+       },
+       {
+        "name": "American Red Cross",
+        "kind": "company",
+        "role": "Surprised by the plan to sell its building."
+       },
+       {
+        "name": "Bureau of Land Management",
+        "kind": "government",
+        "role": "Issuing final rules for grazing administration."
+       },
+       {
+        "name": "Department of State",
+        "kind": "government",
+        "role": "Reforming foreign defense sales regulations."
+       }
+      ],
+      "money": [
+       {
+        "from": "Trump Administration",
+        "to": "Unspecified Buyer",
+        "amount_usd": null,
+        "for": "Sale of historic Red Cross headquarters building"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Potential for new jobs in space and defense sectors."
+       ],
+       "cons": [
+        "Possible job losses if Red Cross downsizes after sale."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Opportunities to buy government assets or invest in deregulated sectors."
+       ],
+       "cons": [
+        "Regulatory uncertainty could complicate long-term infrastructure investments."
+       ]
+      },
+      "what_it_means": "This signals a shift toward privatization and deregulation. It may benefit investors in specific industries but creates uncertainty for public service workers.",
+      "sources": [
+       0,
+       6,
+       7,
+       8,
+       10
+      ]
+     },
+     {
+      "title": "SEC Fraud Charges",
+      "what_happened": "The SEC charged a firm and individuals in a $68 million fraud scheme.",
+      "players": [
+       {
+        "name": "SEC",
+        "kind": "government",
+        "role": "Charging entities for fraud."
+       },
+       {
+        "name": "Broad Street Capital Markets",
+        "kind": "company",
+        "role": "Charged in the fraud scheme."
+       },
+       {
+        "name": "Andrew Adderly",
+        "kind": "person",
+        "role": "CEO charged in the scheme."
+       },
+       {
+        "name": "SRN Advisors",
+        "kind": "company",
+        "role": "Charged in the fraud scheme."
+       }
+      ],
+      "money": [
+       {
+        "from": "Investors",
+        "to": "Broad Street Capital Markets",
+        "amount_usd": 68000000,
+        "for": "Fraud scheme proceeds"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Increased market integrity may protect retirement savings."
+       ],
+       "cons": [
+        "None directly stated in headlines."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Reduced risk of fraud in investment markets."
+       ],
+       "cons": [
+        "Potential legal costs if associated with charged entities."
+       ]
+      },
+      "what_it_means": "This demonstrates active enforcement against financial fraud. It aims to protect investors from significant losses.",
+      "sources": [
+       4
+      ]
+     },
+     {
+      "title": "Political and Media Shifts",
+      "what_happened": "Politicians are changing roles, and media relations are being redefined.",
+      "players": [
+       {
+        "name": "Lauren Boebert",
+        "kind": "person",
+        "role": "Resigned from Congress and launched a Cameo account."
+       },
+       {
+        "name": "Timoth\u00e9e Chalamet",
+        "kind": "person",
+        "role": "Calling for AI guardrails."
+       },
+       {
+        "name": "Daniel Suhr",
+        "kind": "person",
+        "role": "Legal advisor behind media policies."
+       },
+       {
+        "name": "Brendan Carr",
+        "kind": "person",
+        "role": "FCC official involved in media policies."
+       }
+      ],
+      "money": [],
+      "worker": {
+       "pros": [
+        "Potential for more diverse political voices."
+       ],
+       "cons": [
+        "Reduced representation if politicians leave office early."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Opportunities to influence AI policy through lobbying."
+       ],
+       "cons": [
+        "Potential regulatory risks for media companies."
+       ]
+      },
+      "what_it_means": "Political dynamics are shifting with new roles and media strategies. This may impact policy on technology and communications.",
+      "sources": [
+       1,
+       2,
+       5
+      ]
+     }
+    ]
+   }
+  },
+  "Jobs and economy": {
+   "hours": 72,
+   "input": [
+    {
+     "src": "The Economist (X)",
+     "title": "In all, Narendra Modi has abused his powers more ruthlessly and over a longer period than any other Indian leader. And yet, Indian democracy is more r...",
+     "desc": "In all, Narendra Modi has abused his powers more ruthlessly and over a longer period than any other Indian leader. And yet, Indian democracy is more resilient t",
+     "link": "https://x.com/TheEconomist/status/2135218802166047200",
+     "age_h": 0.1
+    },
+    {
+     "src": "The Economist (X)",
+     "title": "Sexual-health experts disagree on why the rate of infections is swelling in Europe. What is not disputed is the danger the surge poses https://www.eco...",
+     "desc": "Sexual-health experts disagree on why the rate of infections is swelling in Europe. What is not disputed is the danger the surge poses https://www.economist.com",
+     "link": "https://x.com/TheEconomist/status/2135213768514671065",
+     "age_h": 0.5
+    },
+    {
+     "src": "The Economist (X)",
+     "title": "Where is the least liveable city in the world? One region\u2019s score has taken a bigger fall than any other, according to the EIU\u2019s annual index. Find ...",
+     "desc": "Where is the least liveable city in the world? One region\u2019s score has taken a bigger fall than any other, according to the EIU\u2019s annual index. Find out here htt",
+     "link": "https://x.com/TheEconomist/status/2135208809404514360",
+     "age_h": 0.8
+    },
+    {
+     "src": "The Economist (X)",
+     "title": "The town of Hengdian in Zhejiang province is often called \u201cChina\u2019s Hollywood\u201d. Yet the movie-making town is showing signs of desperation. We explai...",
+     "desc": "The town of Hengdian in Zhejiang province is often called \u201cChina\u2019s Hollywood\u201d. Yet the movie-making town is showing signs of desperation. We explain why  https:",
+     "link": "https://x.com/TheEconomist/status/2135203691867095495",
+     "age_h": 1.1
+    },
+    {
+     "src": "NPR Business",
+     "title": "Merger of two banks creates largest Black-owned bank in the U.S.",
+     "desc": "A recent merger created the largest Black-owned bank in the country. Officials say it will still serve small businesses and underserved communities.",
+     "link": "https://www.npr.org/2026/12/21/nx-s1-6065224/merger-of-two-banks-creates-largest-black-owned-bank-in-the-u-s",
+     "age_h": 3.7
+    },
+    {
+     "src": "NPR Business",
+     "title": "Struggling Americans turn to 'buy now, pay later' loans for groceries",
+     "desc": "With high food prices and the availability of buy now, pay later loans, some U.S. consumers are paying their grocery bills in installments.",
+     "link": "https://www.npr.org/2026/12/21/nx-s1-6085148/buy-now-pay-later-loans-groceries",
+     "age_h": 17.8
+    },
+    {
+     "src": "NPR Business",
+     "title": "New York City Council passes rules restricting Amazon's use of third-party drivers",
+     "desc": "New legislation in New York City could upend the package delivery industry but is expected to provide stronger protections for workers.",
+     "link": "https://www.npr.org/2026/12/20/nx-s1-6085179/new-york-city-council-passes-rules-restricting-amazons-use-of-third-party-drivers",
+     "age_h": 39.8
+    },
+    {
+     "src": "NPR Business",
+     "title": "What to know about Trump Accounts \u2014 and their $1,000 gift",
+     "desc": "Some parents are leaving accounts unclaimed because of the association with President Trump and privacy concerns.",
+     "link": "https://www.npr.org/2026/12/20/nx-s1-6082814/what-to-know-about-trump-accounts-and-its-1-000-gift",
+     "age_h": 41.8
+    },
+    {
+     "src": "NPR Business",
+     "title": "A U.S. soldier was convicted of fraud over Maduro raid bets. Here's what to know",
+     "desc": "Gannon Van Dyke faces up to 20 years in federal prison for a single count of wire fraud after using classified information to profit from bets on a prediction m",
+     "link": "https://www.npr.org/2026/12/19/nx-s1-6086265/fraud-maduro-raid-bets-polymarket",
+     "age_h": 51.2
+    },
+    {
+     "src": "NPR Business",
+     "title": "Where did Nike go wrong? Retail analyst Matt Powell on how it lost its footing",
+     "desc": "Nike once soared but has now lost its footing. NPR's Alina Selyukh talks to retail analyst Matt Powell of Spurwink River about where the sneaker company has gon",
+     "link": "https://www.npr.org/2026/12/19/nx-s1-6083869/where-did-nike-go-wrong-retail-analyst-matt-powell-on-how-it-lost-its-footing",
+     "age_h": 63.2
+    },
+    {
+     "src": "NPR Business",
+     "title": "Consumer expert Katie Thomas on what holiday spending says about the economy",
+     "desc": "NPR's Alina Selyukh talks with Katie Thomas of the Kearney Consumer Institute about what spending during this holiday shopping season can tell us about the stat",
+     "link": "https://www.npr.org/2026/12/19/nx-s1-6081459/consumer-expert-katie-thomas-on-what-holiday-spending-says-about-the-economy",
+     "age_h": 63.2
+    }
+   ],
+   "digest": {
+    "big_picture": "US consumers face rising costs and new financial tools, while corporate labor practices shift.",
+    "stories": [
+     {
+      "title": "Consumers use credit for essentials",
+      "what_happened": "Americans are using buy-now-pay-later loans to cover grocery bills due to high prices.",
+      "players": [
+       {
+        "name": "US Consumers",
+        "kind": "person",
+        "role": "borrower"
+       },
+       {
+        "name": "BNPL Providers",
+        "kind": "company",
+        "role": "lender"
+       }
+      ],
+      "money": [
+       {
+        "from": "US Consumers",
+        "to": "BNPL Providers",
+        "amount_usd": null,
+        "for": "groceries"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Helps manage immediate cash flow for food."
+       ],
+       "cons": [
+        "May increase personal debt and interest costs."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "BNPL providers may see increased loan volume."
+       ],
+       "cons": [
+        "Higher default risk if consumer debt rises."
+       ]
+      },
+      "what_it_means": "Rising food costs are pushing households toward short-term credit.",
+      "sources": [
+       5
+      ]
+     },
+     {
+      "title": "NYC restricts Amazon drivers",
+      "what_happened": "New York City passed rules limiting Amazon's use of third-party delivery drivers.",
+      "players": [
+       {
+        "name": "Amazon",
+        "kind": "company",
+        "role": "employer"
+       },
+       {
+        "name": "Third-Party Drivers",
+        "kind": "person",
+        "role": "worker"
+       },
+       {
+        "name": "NYC Council",
+        "kind": "government",
+        "role": "regulator"
+       }
+      ],
+      "money": [],
+      "worker": {
+       "pros": [
+        "Likely provides stronger protections for delivery workers."
+       ],
+       "cons": [
+        "May reduce job availability or flexibility."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "None explicitly stated in headlines."
+       ],
+       "cons": [
+        "Amazon may face higher operational compliance costs."
+       ]
+      },
+      "what_it_means": "Labor regulations are tightening in major US cities.",
+      "sources": [
+       6
+      ]
+     },
+     {
+      "title": "Trump Accounts and Black Bank Merger",
+      "what_happened": "A merger created the largest Black-owned US bank, while some ignore Trump-linked savings accounts.",
+      "players": [
+       {
+        "name": "New Black-Owned Bank",
+        "kind": "company",
+        "role": "financial institution"
+       },
+       {
+        "name": "Parents",
+        "kind": "person",
+        "role": "account holder"
+       },
+       {
+        "name": "Trump Administration",
+        "kind": "government",
+        "role": "policy maker"
+       }
+      ],
+      "money": [
+       {
+        "from": "Government",
+        "to": "Parents",
+        "amount_usd": 1000,
+        "for": "account gift"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Access to a $1,000 gift for children's savings."
+       ],
+       "cons": [
+        "Some parents avoid accounts due to privacy or political concerns."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "New bank offers investment or banking services."
+       ],
+       "cons": [
+        "None explicitly stated in headlines."
+       ]
+      },
+      "what_it_means": "Financial inclusion initiatives face political and privacy friction.",
+      "sources": [
+       4,
+       7
+      ]
+     }
+    ]
+   }
+  },
+  "Startups": {
+   "hours": 24,
+   "input": [
+    {
+     "src": "Hacker News front page",
+     "title": "Anthropic and Opus 5.6 safeguards block researching your own family tree",
+     "desc": "Ran this gist verbatim for my family tree: https://gist.github.com/steveruizok/9741dbc3726334adbc037f7316aa1914 \"Opus 5.6's safeguards stopped the response ab",
+     "link": "https://news.ycombinator.com/item?id=51000903",
+     "age_h": 1.4
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "DeepSeek prices may be causing Anthropic to influence government regulations",
+     "desc": "Article URL:  https://mutable.cc/blog/deepseek-is-crushing-anthropic/  \n Comments URL:  https://news.ycombinator.com/item?id=51000839  \n Points: 115 \n # Comme",
+     "link": "https://mutable.cc/blog/deepseek-is-crushing-anthropic/",
+     "age_h": 1.5
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "Kimi K3.2 Flash",
+     "desc": "Article URL:  https://www.kimi.ai/blog/kimi-k3-2-flash  \n Comments URL:  https://news.ycombinator.com/item?id=51000756  \n Points: 191 \n # Comments: 57",
+     "link": "https://www.kimi.ai/blog/kimi-k3-2-flash",
+     "age_h": 1.6
+    },
+    {
+     "src": "Axios (X)",
+     "title": "Assassinated scientist led Iran's chemical weapons effort, sources say https://www.axios.com/2026/12/22/assassinated-scientist-iran-chemical-weapons?u...",
+     "desc": "Assassinated scientist led Iran's chemical weapons effort, sources say https://www.axios.com/2026/12/22/assassinated-scientist-iran-chemical-weapons?utm_campaig",
+     "link": "https://x.com/axios/status/2135195566908772513",
+     "age_h": 1.7
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "Show HN: 600-1200x realtime TTS, 0.7 MB. Distilled KokoroTTS",
+     "desc": "Article URL:  https://mesmer.tools/free-tools/tts-generator  \n Comments URL:  https://news.ycombinator.com/item?id=51000025  \n Points: 50 \n # Comments: 15",
+     "link": "https://mesmer.tools/free-tools/tts-generator",
+     "age_h": 3.0
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "Claude 5.6 Sonnet and Opus, provided Anthropic will let them work for you",
+     "desc": "Article URL:  https://simonwillison.net/2026/Dec/21/claude-5-6/  \n Comments URL:  https://news.ycombinator.com/item?id=50999634  \n Points: 157 \n # Comments: 3",
+     "link": "https://simonwillison.net/2026/Dec/21/claude-5-6/",
+     "age_h": 3.7
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "Opus 5.6 blocks any research in number theory and algebraic geometry",
+     "desc": "Article URL:  https://twitter.com/littmath/status/2135122318204526837  \n Comments URL:  https://news.ycombinator.com/item?id=50999499  \n Points: 207 \n # Comme",
+     "link": "https://twitter.com/littmath/status/2135122318204526837",
+     "age_h": 3.8
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "Apple Container (2025)",
+     "desc": "Article URL:  https://github.com/apple/container  \n Comments URL:  https://news.ycombinator.com/item?id=50999318  \n Points: 144 \n # Comments: 23",
+     "link": "https://github.com/apple/container",
+     "age_h": 4.1
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "Opus 5.6 can't write a tokenizer",
+     "desc": "Article URL:  https://claude.ai/share/0d902ed2-54a7-4197-9558-4317fb8ca8b1  \n Comments URL:  https://news.ycombinator.com/item?id=50999227  \n Points: 1091 \n #",
+     "link": "https://claude.ai/share/0d902ed2-54a7-4197-9558-4317fb8ca8b1",
+     "age_h": 4.2
+    },
+    {
+     "src": "Axios (X)",
+     "title": "From Waymo to Tesla, self-driving car companies are betting big on Austin as it emerges as a hub for America\u2019s driverless car industry. Go deeper: ht...",
+     "desc": "From Waymo to Tesla, self-driving car companies are betting big on Austin as it emerges as a hub for America\u2019s driverless car industry.  Go deeper: https://www.",
+     "link": "https://x.com/axios/status/2135150332267147671",
+     "age_h": 4.7
+    },
+    {
+     "src": "Axios (X)",
+     "title": "Once synonymous with steel, Pittsburgh is betting big on robotics to power its next economic chapter and could become a model for other Rust Belt citi...",
+     "desc": "Once synonymous with steel, Pittsburgh is betting big on robotics to power its next economic chapter and could become a model for other Rust Belt cities.  Go de",
+     "link": "https://x.com/axios/status/2135149686759555349",
+     "age_h": 4.7
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "IACR Board Statement on AI and the Future of Open Cryptographic Research",
+     "desc": "Article URL:  https://iacr.org/policy/ai_statement.html  \n Comments URL:  https://news.ycombinator.com/item?id=50998800  \n Points: 53 \n # Comments: 11",
+     "link": "https://iacr.org/policy/ai_statement.html",
+     "age_h": 4.9
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "The unreasonable effectiveness of affine transformations",
+     "desc": "Article URL:  https://liorpachter.wordpress.com/2026/12/21/affine-transformations/  \n Comments URL:  https://news.ycombinator.com/item?id=50998337  \n Points:",
+     "link": "https://liorpachter.wordpress.com/2026/12/21/affine-transformations/",
+     "age_h": 5.6
+    },
+    {
+     "src": "TechCrunch (X)",
+     "title": "In an essay on his personal blog on Sunday, Satya Nadella admonished the AI labs, not just for creating this situation, but for cashing in on the cris...",
+     "desc": "In an essay on his personal blog on Sunday, Satya Nadella admonished the AI labs, not just for creating this situation, but for cashing in on the crises of thei",
+     "link": "https://x.com/TechCrunch/status/2135132975142461619",
+     "age_h": 5.8
+    },
+    {
+     "src": "TechCrunch",
+     "title": "Microsoft CEO blasts AI labs for creating a cybersecurity crisis \u2014then cashing in on it",
+     "desc": "In an essay on his personal blog on Sunday, Satya Nadella admonished the AI labs, not just for creating this situation, but for cashing in on the crises of thei",
+     "link": "https://techcrunch.com/2026/12/21/microsoft-ceo-blasts-ai-labs-for-creating-a-cybersecurity-crises-then-cashing-in-on-it/",
+     "age_h": 5.9
+    },
+    {
+     "src": "TechCrunch (X)",
+     "title": "Syitren's N200 Bluetooth speaker will give your office setup a fun, early-Internet-era feel. https://spr.ly/6010BJIUmk",
+     "desc": "Syitren's N200 Bluetooth speaker will give your office setup a fun, early-Internet-era feel. https://spr.ly/6010BJIUmk",
+     "link": "https://x.com/TechCrunch/status/2135130457226223884",
+     "age_h": 6.0
+    },
+    {
+     "src": "TechCrunch",
+     "title": "This retro-looking Bluetooth speaker from Syitren is my new favorite desktop accessory",
+     "desc": "Syitren's N200 Bluetooth speaker will give your office setup a fun, early-internet-era feel.",
+     "link": "https://techcrunch.com/2026/12/21/this-retro-looking-bluetooth-speaker-from-syitren-is-my-new-favorite-desktop-accessory/",
+     "age_h": 6.0
+    },
+    {
+     "src": "TechCrunch (X)",
+     "title": "VCs are moving faster and doing less homework than they did a decade ago, and they're settling for much smaller slices of startups, though even a sliv...",
+     "desc": "VCs are moving faster and doing less homework than they did a decade ago, and they're settling for much smaller slices of startups, though even a sliver can now",
+     "link": "https://x.com/TechCrunch/status/2135129455618048490",
+     "age_h": 6.1
+    },
+    {
+     "src": "Axios (X)",
+     "title": "House sends China chip sales crackdown to Trump's desk https://www.axios.com/2026/12/21/house-passes-chip-export-controls-ai-nvidia?utm_campaign=mrf-u...",
+     "desc": "House sends China chip sales crackdown to Trump's desk https://www.axios.com/2026/12/21/house-passes-chip-export-controls-ai-nvidia?utm_campaign=mrf-utm_source=",
+     "link": "https://x.com/axios/status/2135128587443245147",
+     "age_h": 6.1
+    },
+    {
+     "src": "TechCrunch",
+     "title": "Less diligence, smaller stakes \u2014 how VC has changed in the last decade",
+     "desc": "VCs are moving faster and doing less homework than they did a decade ago, and they're settling for much smaller slices of startups, though even a sliver can now",
+     "link": "https://techcrunch.com/2026/12/21/less-diligence-smaller-stakes-how-vc-has-changed-in-the-last-decade/",
+     "age_h": 6.1
+    },
+    {
+     "src": "TechCrunch (X)",
+     "title": "Facing enterprise complaints, OpenAI released a new cybersecurity model designed to help defenders patch their systems more quickly. https://spr.ly/60...",
+     "desc": "Facing enterprise complaints, OpenAI released a new cybersecurity model designed to help defenders patch their systems more quickly. https://spr.ly/6011BJIoER",
+     "link": "https://x.com/TechCrunch/status/2135127948881486060",
+     "age_h": 6.2
+    },
+    {
+     "src": "TechCrunch",
+     "title": "OpenAI is loosening restrictions on its models for cybersecurity pros",
+     "desc": "Facing enterprise complaints, OpenAI released a new cybersecurity model designed to help defenders patch their systems more quickly.",
+     "link": "https://techcrunch.com/2026/12/21/openai-is-loosening-restrictions-on-its-models-for-cybersecurity-pros/",
+     "age_h": 6.2
+    },
+    {
+     "src": "TechCrunch (X)",
+     "title": "EV startup Slate Auto has started production of its stripped-down, low-cost electric truck less than two years after it emerged from stealth. The comp...",
+     "desc": "EV startup Slate Auto has started production of its stripped-down, low-cost electric truck less than two years after it emerged from stealth. The company, which",
+     "link": "https://x.com/TechCrunch/status/2135126439087231407",
+     "age_h": 6.3
+    },
+    {
+     "src": "TechCrunch",
+     "title": "Slate Auto starts production of its low-cost analog EV pickup truck",
+     "desc": "Slate Auto is zigging where many automakers have zagged, with a simple unpainted gray electric truck that lacks the technological bells and whistles common in m",
+     "link": "https://techcrunch.com/2026/12/21/slate-auto-starts-production-of-its-low-cost-analog-ev-pickup-truck/",
+     "age_h": 6.3
+    },
+    {
+     "src": "Axios (X)",
+     "title": "A deadly coronavirus has resurfaced in China. Here's what to know https://www.axios.com/2026/12/21/china-mers-virus-cases-who?utm_campaign=mrf-utm_sou...",
+     "desc": "A deadly coronavirus has resurfaced in China. Here's what to know https://www.axios.com/2026/12/21/china-mers-virus-cases-who?utm_campaign=mrf-utm_source=x&amp;",
+     "link": "https://x.com/axios/status/2135119941816762416",
+     "age_h": 6.7
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "macOS Golden Gate 27.3.1 Released",
+     "desc": "Article URL:  https://support.apple.com/en-us/150285  \n Comments URL:  https://news.ycombinator.com/item?id=50997263  \n Points: 122 \n # Comments: 73",
+     "link": "https://support.apple.com/en-us/150285",
+     "age_h": 6.9
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "Don't cancel your subscriptions, open-source your traces",
+     "desc": "Article URL:  https://www.jonat.li/writing/share-your-traces  \n Comments URL:  https://news.ycombinator.com/item?id=50997088  \n Points: 735 \n # Comments: 156",
+     "link": "https://www.jonat.li/writing/share-your-traces",
+     "age_h": 7.1
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "GNM \u2013 Google's new open-source 3D digital human head engine",
+     "desc": "Article URL:  https://google.github.io/GNM/  \n Comments URL:  https://news.ycombinator.com/item?id=50997015  \n Points: 80 \n # Comments: 13",
+     "link": "https://google.github.io/GNM/",
+     "age_h": 7.1
+    },
+    {
+     "src": "TechCrunch",
+     "title": "Google blames \u2018editorial lapse\u2019 for deleted blog post on AI search and traffic declines",
+     "desc": "The company says the since-deleted Google Cloud post was framed too broadly and didn't reflect its Search team's official guidance.",
+     "link": "https://techcrunch.com/2026/12/21/google-blames-editorial-lapse-for-deleted-blog-post-on-ai-search-and-traffic-declines/",
+     "age_h": 7.6
+    },
+    {
+     "src": "Hacker News front page",
+     "title": "Upload your agent logs to accelerate open-source LLM research",
+     "desc": "Article URL:  https://commontraces.org/  \n Comments URL:  https://news.ycombinator.com/item?id=50996047  \n Points: 522 \n # Comments: 67",
+     "link": "https://commontraces.org/",
+     "age_h": 7.9
+    }
+   ],
+   "digest": {
+    "big_picture": "AI safety limits and VC funding shifts dominate startup news.",
+    "stories": [
+     {
+      "title": "AI Safety Limits and Cybersecurity",
+      "what_happened": "Anthropic's Opus 5.6 blocks research in math and genealogy. OpenAI released a new cybersecurity model. Microsoft criticized AI labs for creating security crises.",
+      "players": [
+       {
+        "name": "Anthropic",
+        "kind": "company",
+        "role": "provider"
+       },
+       {
+        "name": "OpenAI",
+        "kind": "company",
+        "role": "provider"
+       },
+       {
+        "name": "Microsoft",
+        "kind": "company",
+        "role": "critic"
+       }
+      ],
+      "money": [
+       {
+        "from": "null",
+        "to": "null",
+        "amount_usd": null,
+        "for": "null"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "New cybersecurity models may help companies patch systems faster."
+       ],
+       "cons": [
+        "AI safety blocks may hinder legitimate personal or academic research."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Cybersecurity tools may reduce enterprise risk and costs."
+       ],
+       "cons": [
+        "Regulatory pressure could increase compliance costs for AI companies."
+       ]
+      },
+      "what_it_means": "Stricter AI safeguards may limit utility but improve security. Investors should watch regulatory risks.",
+      "sources": [
+       0,
+       6,
+       8,
+       13,
+       14,
+       20,
+       21
+      ]
+     },
+     {
+      "title": "VC Funding and Startup Trends",
+      "what_happened": "Venture capitalists are moving faster and taking smaller equity stakes. They are doing less due diligence than a decade ago.",
+      "players": [
+       {
+        "name": "Venture Capitalists",
+        "kind": "investor",
+        "role": "funder"
+       },
+       {
+        "name": "Startups",
+        "kind": "company",
+        "role": "recipient"
+       }
+      ],
+      "money": [
+       {
+        "from": "Venture Capitalists",
+        "to": "Startups",
+        "amount_usd": null,
+        "for": "equity"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Faster funding cycles may create more startup jobs."
+       ],
+       "cons": [
+        "Less diligence could lead to more failed startups and job losses."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Smaller stakes allow investors to diversify across more companies."
+       ],
+       "cons": [
+        "Reduced due diligence may increase the risk of bad investments."
+       ]
+      },
+      "what_it_means": "The VC model is shifting toward speed and volume. Investors face higher risk with less control.",
+      "sources": [
+       17,
+       19
+      ]
+     },
+     {
+      "title": "Hardware and Automotive Startups",
+      "what_happened": "Slate Auto began producing a low-cost electric truck. Apple released a new container tool. Google launched an open-source 3D head engine.",
+      "players": [
+       {
+        "name": "Slate Auto",
+        "kind": "company",
+        "role": "manufacturer"
+       },
+       {
+        "name": "Apple",
+        "kind": "company",
+        "role": "developer"
+       },
+       {
+        "name": "Google",
+        "kind": "company",
+        "role": "developer"
+       }
+      ],
+      "money": [
+       {
+        "from": "null",
+        "to": "null",
+        "amount_usd": null,
+        "for": "null"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Low-cost EVs may provide affordable transportation options."
+       ],
+       "cons": [
+        "New tech tools may require additional training for workers."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Open-source tools may reduce development costs for tech firms."
+       ],
+       "cons": [
+        "Competition from low-cost EVs may pressure traditional auto stocks."
+       ]
+      },
+      "what_it_means": "Hardware innovation continues in EVs and software tools. Consumers may benefit from lower costs.",
+      "sources": [
+       7,
+       22,
+       23,
+       27
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "draft": {
+  "story": "Defense and Tech Investment Surge",
+  "seconds": 27.9,
+  "prompt_tokens": 640,
+  "output_tokens": 234,
+  "x_chars": 218,
+  "linkedin_words": 122,
+  "text": {
+   "x_post": "DuPont, US Steel, and Micron are pouring billions into US manufacturing. The money is here, but the $1.1T defense bill is stalled. If Congress doesn't move, these investments face delays. Who pays for that uncertainty?",
+   "linkedin_post": "Capital is moving back to US soil, but the legislative gridlock is a real risk. We are seeing massive commitments: DuPont is buying Nelipak for $1.63 billion, US Steel is putting $475 million into Indiana, and Atomic Industries secured a $1.13 billion Pentagon loan. Meanwhile, Micron and Samsung are expanding semiconductor capacity. This reshoring effort aims to fix supply chain bottlenecks and create jobs, like the 750 roles at Path Robotics. However, the stalled $1.1 trillion defense bill threatens to delay these industrial investments. Investors see potential in expanded production, but regulatory uncertainty clouds returns. Workers stand to gain new opportunities, yet they face the risk of delayed projects. Who benefits from this momentum, and who absorbs the cost of legislative inaction?"
+  }
+ }
+}
