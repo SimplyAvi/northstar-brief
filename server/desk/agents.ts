@@ -8,6 +8,8 @@ export const SCHEDULE_LABEL = 'com.northstar-brief.schedule'
 export const SCHEDULE_HOURS = [6, 12, 18]
 
 export interface AgentEnvironment {
+  /** Variables copied into both plists so a login-run site and digest read the same data, RSSHub and model as the install-time process. */
+  environment?: Record<string, string>
   siteLabel?: string
   scheduleLabel?: string
   launchAgentsDir: string
@@ -19,10 +21,16 @@ export interface AgentEnvironment {
   launchctl: (args: string[]) => Promise<{ ok: boolean; output: string }>
 }
 
+/** Overrides the plists carry. DESK_MODEL_KEY is left out on purpose so no key is written to a readable file. */
+const PASSTHROUGH = ['NORTHSTAR_DATA_DIR', 'RSSHUB_URL', 'DESK_MODEL_URL', 'DESK_MODEL', 'DESK_LABEL_PREFIX', 'DESK_LAUNCH_AGENTS_DIR', 'DESK_LOGS_DIR']
+
 export function defaultEnvironment(projectDir: string, port: number): AgentEnvironment {
+  const prefix = process.env.DESK_LABEL_PREFIX
   return {
-    launchAgentsDir: join(homedir(), 'Library', 'LaunchAgents'),
-    logsDir: join(homedir(), 'Library', 'Logs', 'northstar-brief'),
+    ...(prefix ? { siteLabel: `${prefix}.site`, scheduleLabel: `${prefix}.schedule` } : {}),
+    environment: Object.fromEntries(PASSTHROUGH.filter((name) => process.env[name]).map((name) => [name, process.env[name]!])),
+    launchAgentsDir: process.env.DESK_LAUNCH_AGENTS_DIR ?? join(homedir(), 'Library', 'LaunchAgents'),
+    logsDir: process.env.DESK_LOGS_DIR ?? join(homedir(), 'Library', 'Logs', 'northstar-brief'),
     nodePath: process.execPath,
     projectDir,
     uid: process.getuid?.() ?? 501,
@@ -53,7 +61,7 @@ function plist(label: string, args: string[], env: AgentEnvironment, extra: stri
 <key>Label</key><string>${label}</string>
 <key>ProgramArguments</key><array>${args.map((a) => `<string>${esc(a)}</string>`).join('')}</array>
 <key>WorkingDirectory</key><string>${esc(env.projectDir)}</string>
-<key>EnvironmentVariables</key><dict><key>DESK_PORT</key><string>${env.port}</string></dict>
+<key>EnvironmentVariables</key><dict>${Object.entries({ ...env.environment, DESK_PORT: String(env.port) }).map(([k, v]) => `<key>${k}</key><string>${esc(v)}</string>`).join('')}</dict>
 ${extra}
 <key>StandardOutPath</key><string>${esc(join(env.logsDir, `${name}.log`))}</string>
 <key>StandardErrorPath</key><string>${esc(join(env.logsDir, `${name}.log`))}</string>

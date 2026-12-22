@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { agentState, applyAgents, SCHEDULE_LABEL, SITE_LABEL, type AgentEnvironment } from './agents.ts'
+import { agentState, applyAgents, defaultEnvironment, SCHEDULE_LABEL, SITE_LABEL, type AgentEnvironment } from './agents.ts'
 
 // Source: the goal's runtime - the site starts at login and the schedule runs at 6 AM, noon and 6 PM, both controlled from Settings.
 function scratch(fail = false, loaded = false) {
@@ -36,6 +36,29 @@ describe('launch agents controlled from Settings', () => {
     await applyAgents(env, { site: true, schedule: false })
     expect(existsSync(join(env.launchAgentsDir, `${SCHEDULE_LABEL}.plist`))).toBe(false)
     expect(agentState(env)).toEqual({ site: true, schedule: false })
+  })
+
+  it('carries the data, RSSHub and model overrides into both plists but never a model key', async () => {
+    const { env } = scratch()
+    env.environment = { NORTHSTAR_DATA_DIR: '/data/desk', RSSHUB_URL: 'http://127.0.0.1:1300' }
+    await applyAgents(env, { site: true, schedule: true })
+    for (const label of [SITE_LABEL, SCHEDULE_LABEL]) {
+      const text = readFileSync(join(env.launchAgentsDir, `${label}.plist`), 'utf8')
+      expect(text).toContain('<key>NORTHSTAR_DATA_DIR</key><string>/data/desk</string>')
+      expect(text).toContain('<key>RSSHUB_URL</key><string>http://127.0.0.1:1300</string>')
+      expect(text).toContain('<key>DESK_PORT</key>')
+    }
+  })
+
+  it('uses scratch labels, plist folder and logs folder from the environment', () => {
+    const saved = { ...process.env }
+    Object.assign(process.env, { DESK_LABEL_PREFIX: 'com.proof.desk', DESK_LAUNCH_AGENTS_DIR: '/tmp/proof-agents', DESK_LOGS_DIR: '/tmp/proof-logs', DESK_MODEL_KEY: 'secret-key' })
+    try {
+      const env = defaultEnvironment('/work', 4999)
+      expect([env.siteLabel, env.scheduleLabel, env.launchAgentsDir, env.logsDir]).toEqual(['com.proof.desk.site', 'com.proof.desk.schedule', '/tmp/proof-agents', '/tmp/proof-logs'])
+      expect(env.environment).toMatchObject({ DESK_LABEL_PREFIX: 'com.proof.desk' })
+      expect(Object.keys(env.environment ?? {})).not.toContain('DESK_MODEL_KEY')
+    } finally { process.env = saved }
   })
 
   it('reports launchctl failures instead of claiming success', async () => {
