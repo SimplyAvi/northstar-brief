@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   deskFetch, formatAmount, groupPlayers, LINKEDIN_COMPOSE_URL, PLAYER_KIND_LABELS, RECAP_TABS, SEGMENT_TABS, STANCES, wordCount, xIntentUrl,
-  type DeskDigest, type DeskDraft, type DeskRecap, type DeskSettings, type DeskStatus, type DeskStory,
+  TARGET_LABELS, type DeskDigest, type DeskDraft, type DeskPublishing, type DeskRecap, type DeskSettings, type DeskStatus, type DeskStory,
 } from './desk-api'
 
 type Tab = { kind: 'segment' | 'recap' | 'settings'; name: string }
@@ -26,6 +26,37 @@ function StoryCard({ story }: { story: DeskStory }) {
     <p className="bp-label">What it means</p><p>{story.what_it_means}</p>
     <p className="bp-label">Sources</p><ul className="bp-sources">{story.links.map((l) => <li key={l.link}><a href={l.link} target="_blank" rel="noreferrer">{l.title}</a><small>{l.source}</small></li>)}</ul>
   </article>
+}
+
+function PublishBlock({ draft, x, linkedin, onError }: { draft: DeskDraft; x: string; linkedin: string; onError: (message: string) => void }) {
+  const [info, setInfo] = useState<DeskPublishing | null>(null)
+  const [targets, setTargets] = useState({ x: true, linkedin: true })
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const load = useCallback(async () => { try { setInfo(await deskFetch<DeskPublishing>('publishing')) } catch { setInfo(null) } }, [])
+  useEffect(() => { void load() }, [load, draft.id])
+  if (!info || !info.keySaved || !info.channels.x && !info.channels.linkedin) return <p className="bp-none">To schedule posts, add your Buffer key and choose your channels in Settings. Nothing posts by itself.</p>
+  const mine = info.publications.filter((p) => p.draftId === draft.id).sort((a, b) => (a.target < b.target ? 1 : -1))
+  const available = (['x', 'linkedin'] as const).filter((t) => info.channels[t] && !mine.some((p) => p.target === t))
+  const chosen = available.filter((t) => targets[t])
+  const approve = async () => {
+    setBusy(true); onError(''); setNote('')
+    try {
+      const result = await deskFetch<{ published: unknown[]; problems: string[] }>(`drafts/${draft.id}/approve`, { method: 'POST', body: { targets: chosen, xText: x, linkedinText: linkedin } })
+      setNote(result.problems.join(' ')); await load()
+    } catch (error) { onError(error instanceof Error ? error.message : 'Could not schedule') } finally { setBusy(false) }
+  }
+  const refresh = async () => { try { await deskFetch('publishing/refresh', { method: 'POST' }); await load() } catch (error) { onError(error instanceof Error ? error.message : 'Could not read Buffer') } }
+  return <div className="bp-publish" aria-label="Schedule through Buffer">
+    <h4>Schedule through Buffer</h4>
+    {info.notices.map((n) => <p key={n} className="bp-warning" role="status">{n}</p>)}
+    {available.length ? <fieldset className="bp-stance"><legend>Approve for</legend>{available.map((t) => <label key={t}><input type="checkbox" name={`publish-${t}`} checked={targets[t]} onChange={(e) => setTargets({ ...targets, [t]: e.target.checked })} />{TARGET_LABELS[t]}{info.queues[t] !== undefined ? ` (${info.queues[t]} of ${info.limit} queued)` : ''}</label>)}</fieldset> : null}
+    {available.length ? <button className="primary-button" disabled={busy || !chosen.length} onClick={() => void approve()}>{busy ? 'Scheduling...' : 'Approve and schedule'}</button> : null}
+    {note ? <p className="bp-warning" role="status">{note}</p> : null}
+    {mine.length ? <ul className="bp-feeds">{mine.map((p) => <li key={p.id}><div><strong>{TARGET_LABELS[p.target]}</strong><small>{p.status === 'sent' ? 'Posted' : `Due ${time(p.dueAt)}`}</small></div><span className={p.status === 'error' ? 'bp-bad' : 'bp-ok'}>{p.status === 'scheduled' ? 'Scheduled' : p.status === 'sent' ? 'Sent' : p.status}</span></li>)}</ul> : null}
+    {mine.length ? <button className="text-button" onClick={() => void refresh()}>Refresh status</button> : null}
+    <p className="bp-none">Each post goes to Buffer only when you press Approve.</p>
+  </div>
 }
 
 function DraftPanel({ story, digestId, onError }: { story: DeskStory; digestId: number; onError: (message: string) => void }) {
@@ -55,7 +86,7 @@ function DraftPanel({ story, digestId, onError }: { story: DeskStory; digestId: 
       <a className="primary-button" href={xIntentUrl(x)} target="_blank" rel="noreferrer" onClick={() => save({ status: 'opened-x' })}>Open X filled in</a>
       <label className="field"><span>LinkedIn post · {wordCount(linkedin)} words</span><textarea name="linkedin-post" rows={9} value={linkedin} onChange={(e) => { setLinkedin(e.target.value); save({ linkedinText: e.target.value }) }} /></label>
       <button className="secondary-button" onClick={() => { void navigator.clipboard?.writeText(linkedin).catch(() => {}); window.open(LINKEDIN_COMPOSE_URL, '_blank', 'noopener'); save({ status: 'copied-linkedin' }) }}>Copy and open LinkedIn</button>
-      <p className="bp-none">Nothing posts by itself. You review and send each post.</p>
+      <PublishBlock draft={draft} x={x} linkedin={linkedin} onError={onError} />
     </div> : null}
   </section>
 }
@@ -63,6 +94,27 @@ function DraftPanel({ story, digestId, onError }: { story: DeskStory; digestId: 
 function ModelForm({ settings, onSave }: { settings: DeskSettings; onSave: (model: { baseUrl: string; model: string }) => void }) {
   const [model, setModel] = useState({ baseUrl: settings.model.baseUrl, model: settings.model.model })
   return <div className="bp-add-feed"><input aria-label="Model address" value={model.baseUrl} onChange={(e) => setModel({ ...model, baseUrl: e.target.value })} /><input aria-label="Model name" value={model.model} onChange={(e) => setModel({ ...model, model: e.target.value })} /><button className="secondary-button" onClick={() => onSave(model)}>Save model</button></div>
+}
+
+function PublishingSettings({ onDone }: { onDone: (message: string) => void }) {
+  const [info, setInfo] = useState<DeskPublishing | null>(null)
+  const [key, setKey] = useState('')
+  const [times, setTimes] = useState('')
+  const load = useCallback(async () => { const p = await deskFetch<DeskPublishing>('publishing'); setInfo(p); setTimes((typed) => typed || p.times.join(', ')) }, [])
+  useEffect(() => { void load().catch(() => {}) }, [load])
+  const run = async (work: () => Promise<unknown>, done: string) => { try { await work(); onDone(done); await load() } catch (e) { onDone(e instanceof Error ? e.message : 'Failed') } }
+  if (!info) return null
+  return <section><h3>Publishing with Buffer</h3>
+    <p className="bp-none">Approved drafts are queued in Buffer for your X and LinkedIn channels. The key is kept in the macOS Keychain, not in this app's data. {info.keySaved ? 'A key is saved.' : 'No key saved yet.'}</p>
+    <div className="bp-add-feed"><input type="password" aria-label="Buffer API key" autoComplete="off" placeholder="Paste a Buffer API key" value={key} onChange={(e) => setKey(e.target.value)} />
+      <button className="secondary-button" disabled={!key.trim()} onClick={() => void run(async () => { await deskFetch('publishing/key', { method: 'PUT', body: { key } }); setKey('') }, 'Buffer key saved in the Keychain.')}>Save key</button>
+      {info.keySaved ? <button className="text-button" onClick={() => void run(() => deskFetch('publishing/key', { method: 'DELETE' }), 'Buffer key removed.')}>Remove key</button> : null}</div>
+    {info.keySaved ? <div className="bp-add-feed"><button className="secondary-button" onClick={() => void run(() => deskFetch('publishing/connect', { method: 'POST' }), 'Channels loaded from Buffer.')}>Find my channels</button>
+      {(['x', 'linkedin'] as const).map((t) => <select key={t} aria-label={`${TARGET_LABELS[t]} channel`} value={info.channels[t] ?? ''} onChange={(e) => void run(() => deskFetch('publishing/settings', { method: 'PUT', body: { channels: { [t]: e.target.value } } }), `${TARGET_LABELS[t]} channel saved.`)}>
+        <option value="">{TARGET_LABELS[t]} channel</option>{info.available.filter((c) => c.service === (t === 'x' ? 'twitter' : 'linkedin')).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>)}</div> : null}
+    <div className="bp-add-feed"><input aria-label="Posting times" value={times} onChange={(e) => setTimes(e.target.value)} /><button className="secondary-button" onClick={() => void run(() => deskFetch('publishing/settings', { method: 'PUT', body: { times } }), 'Posting times saved.')}>Save times</button></div>
+    <p className="bp-none">Weekdays at these times (24-hour, this Mac's time zone). Buffer Free holds {info.limit} queued posts per channel.</p>
+  </section>
 }
 
 function SettingsTab({ status, onChange }: { status: DeskStatus | null; onChange: () => void }) {
@@ -81,6 +133,7 @@ function SettingsTab({ status, onChange }: { status: DeskStatus | null; onChange
     <section><h3>Your voice</h3><p className="bp-none">Paste 5 to 10 of your past posts, separated by a blank line. Drafts imitate them. {sampleCount} saved.</p>
       <textarea name="voice-samples" rows={10} value={voice} onChange={(e) => setVoice(e.target.value)} />
       <button className="secondary-button" onClick={() => void run(() => deskFetch('settings', { method: 'PUT', body: { voiceSamples: voice.split(/\n\s*\n/) } }), 'Voice samples saved.')}>Save voice samples</button></section>
+    <PublishingSettings onDone={setMessage} />
     <section><h3>Runs at login</h3>
       <label className="permission"><input type="checkbox" name="agent-site" checked={settings.agents.site} onChange={(e) => void run(() => deskFetch('agents', { method: 'POST', body: { ...settings.agents, site: e.target.checked } }), e.target.checked ? 'The site will start at login.' : 'The site will not start at login.')} /><span><strong>Site at login</strong><small>Serves this page on localhost and collects feeds every 15 minutes.</small></span></label>
       <label className="permission"><input type="checkbox" name="agent-schedule" checked={settings.agents.schedule} onChange={(e) => void run(() => deskFetch('agents', { method: 'POST', body: { ...settings.agents, schedule: e.target.checked } }), e.target.checked ? 'Digests will run at 6 AM, noon and 6 PM.' : 'Scheduled digests are off.')} /><span><strong>Digests at 6 AM, noon and 6 PM</strong><small>Runs the model on the latest headlines. Logs are in your Logs folder, northstar-brief.</small></span></label>

@@ -31,6 +31,13 @@ describe('desk API guards', () => {
     })
     expect(status).toBe(403)
   })
+  it('refuses a read that a page on another site sent, since Buffer reads cost quota', async () => {
+    for (const site of ['cross-site', 'same-site']) {
+      const response = await fetch(`http://127.0.0.1:${port}/api/desk/settings`, { headers: { 'Sec-Fetch-Site': site } })
+      expect(response.status).toBe(403)
+    }
+    expect((await fetch(`http://127.0.0.1:${port}/api/desk/settings`, { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status).toBe(200)
+  })
   it('answers a normal local read', async () => {
     const response = await fetch(`http://127.0.0.1:${port}/api/desk/settings`)
     expect(response.status).toBe(200)

@@ -23,6 +23,16 @@ export interface DeskSource { sourceId: string; name: string; url: string; segme
 export interface DeskStatus { job: { running: boolean; step: string; errors: string[]; finishedAt: number | null }; sources: DeskSource[]; items: number; model: string }
 export interface DeskSettings { voiceSamples: string[]; model: { baseUrl: string; model: string }; feeds: Array<{ id: string; name: string; url: string; segment: string; custom?: boolean }>; agents: { site: boolean; schedule: boolean } }
 
+export interface DeskPublication { id: number; draftId: number; target: 'x' | 'linkedin'; channelId: string; postId: string; dueAt: number; status: string }
+export interface DeskPublishing {
+  keySaved: boolean; organizationId: string; times: string[]; limit: number; notices: string[]
+  channels: { x?: string; linkedin?: string }
+  available: Array<{ id: string; name: string; service: string }>
+  queues: { x?: number; linkedin?: number }
+  publications: DeskPublication[]
+}
+export const TARGET_LABELS = { x: 'X', linkedin: 'LinkedIn' } as const
+
 export async function deskFetch<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const response = await fetch(`/api/desk/${path}`, { method: init?.method ?? 'GET', headers: init?.method && init.method !== 'GET' ? { 'Content-Type': 'application/json' } : undefined, body: init?.body ? JSON.stringify(init.body) : undefined })
   const data = (await response.json()) as T & { error?: string }

@@ -14,7 +14,7 @@ const dataDir = process.env.NORTHSTAR_DATA_DIR ?? join(homedir(), 'Library', 'Ap
 const rsshub = process.env.RSSHUB_URL ?? 'http://127.0.0.1:1200'
 
 function createService() {
-  return new DeskService({ store: new DeskStore(join(dataDir, 'desk.sqlite')), rsshub })
+  return new DeskService({ store: new DeskStore(join(dataDir, 'desk.sqlite')), rsshub, bufferUrl: process.env.BUFFER_API_URL })
 }
 
 async function serve() {

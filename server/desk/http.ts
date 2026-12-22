@@ -4,8 +4,8 @@ import { extname, join, normalize } from 'node:path'
 import { agentState, applyAgents, type AgentEnvironment } from './agents.ts'
 import type { Digest, Story } from './digest.ts'
 import { SEGMENTS, type Segment } from './feeds.ts'
-import type { DeskService } from './service.ts'
-import { RETENTION_MS, type DigestRow, type Headline } from './store.ts'
+import { approveDraft, type DeskService } from './service.ts'
+import { RETENTION_MS, type DigestRow, type Headline, type PublishTarget } from './store.ts'
 
 const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' }
 
@@ -97,6 +97,22 @@ export function createDeskServer({ service, staticDir, agents, onQuit }: DeskSer
       const body = await readJson(req)
       return send(res, 201, { draft: await service.draft(Number(body.digestId), Number(body.storyIndex), String(body.stance ?? ''), String(body.take ?? '')) })
     }
+    if (method === 'GET' && path === '/api/desk/publishing') return send(res, 200, await service.publisher.state())
+    if (method === 'PUT' && path === '/api/desk/publishing/key') { await service.publisher.saveKey(String((await readJson(req)).key ?? '')); return send(res, 200, { ok: true }) }
+    if (method === 'DELETE' && path === '/api/desk/publishing/key') { await service.publisher.removeKey(); return send(res, 200, { ok: true }) }
+    if (method === 'POST' && path === '/api/desk/publishing/connect') return send(res, 200, { settings: await service.publisher.connect() })
+    if (method === 'PUT' && path === '/api/desk/publishing/settings') {
+      const body = await readJson(req)
+      service.publisher.configure({ channels: body.channels as Record<string, string> | undefined, times: body.times })
+      return send(res, 200, { ok: true })
+    }
+    if (method === 'POST' && path === '/api/desk/publishing/refresh') return send(res, 200, { publications: await service.publisher.refreshStatus() })
+    const approval = /^\/api\/desk\/drafts\/(\d+)\/approve$/.exec(path)
+    if (method === 'POST' && approval) {
+      const body = await readJson(req)
+      const targets = (Array.isArray(body.targets) ? body.targets : []).filter((t): t is PublishTarget => t === 'x' || t === 'linkedin')
+      return send(res, 200, await approveDraft(service, Number(approval[1]), { targets, xText: body.xText as string | undefined, linkedinText: body.linkedinText as string | undefined }))
+    }
     if (method === 'GET' && path === '/api/desk/drafts') return send(res, 200, { drafts: store.listDrafts() })
     const draftId = /^\/api\/desk\/drafts\/(\d+)$/.exec(path)
     if (method === 'PUT' && draftId) {
@@ -121,6 +137,9 @@ export function createDeskServer({ service, staticDir, agents, onQuit }: DeskSer
     const url = new URL(req.url ?? '/', 'http://localhost')
     if (url.pathname.startsWith('/api/desk/')) {
       // A web page the person visits can send simple cross-site POSTs and rebind its own name to 127.0.0.1; both are refused here.
+      // Reads cost Buffer requests and Keychain launches, so a page on another site must not be able to loop them either.
+      const site = req.headers['sec-fetch-site']
+      if (site === 'cross-site' || site === 'same-site') return send(res, 403, { error: 'Forbidden origin' })
       const host = (req.headers.host ?? '').replace(/:\d+$/, '')
       if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host' })
       if (req.method !== 'GET' && !(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, { error: 'JSON requests only' })
