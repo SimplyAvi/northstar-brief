@@ -7,6 +7,7 @@ import { BufferStandIn } from './buffer-standin.ts'
 import { recordedRun } from './fixtures.ts'
 import { macKeychain } from './keychain.ts'
 import { Publisher } from './publish.ts'
+import { approveDraft, DeskService } from './service.ts'
 import { nextSlot, parseTimes } from './schedule.ts'
 import { DeskStore } from './store.ts'
 
@@ -20,11 +21,13 @@ let standIn: BufferStandIn
 let store: DeskStore
 let publisher: Publisher
 let draftId = 0
+let standInUrl = ''
 
 async function setup(now = TUESDAY_10AM) {
   process.env.FAKE_KEYCHAIN_FILE = join(mkdtempSync(join(tmpdir(), 'publish-')), 'keychain.json')
   standIn = new BufferStandIn(KEY)
   const bufferUrl = await standIn.start()
+  standInUrl = bufferUrl
   store = new DeskStore(':memory:')
   publisher = new Publisher({ store, secrets: macKeychain({ securityPath: standInSecurity }), bufferUrl, now: () => now })
   const draft = recordedRun().draft.text as { x_post: string; linkedin_post: string }
@@ -154,6 +157,17 @@ describe('publishing approved drafts to Buffer', () => {
   it('refuses a channel that is not an X channel for the X target', async () => {
     await connected()
     expect(() => publisher.configure({ channels: { x: 'ch-li' } })).toThrow('not one of your X channels')
+  })
+})
+
+describe('approving with the text on screen', () => {
+  // Source: what is posted must equal what the person approved, even when the page's last edit has not been saved yet.
+  it('sends the text given with Approve, not the older text stored with the draft', async () => {
+    const service = new DeskService({ store, rsshub: '', secrets: macKeychain({ securityPath: standInSecurity }), bufferUrl: standInUrl })
+    await service.publisher.saveKey(KEY)
+    await service.publisher.connect()
+    await approveDraft(service, draftId, { targets: ['x'], xText: 'Last-second edit before Approve?' })
+    expect(standIn.posts.map((p) => p.text)).toEqual(['Last-second edit before Approve?'])
   })
 })
 
