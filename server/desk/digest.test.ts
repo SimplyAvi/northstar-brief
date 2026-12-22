@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { amountStated, dollarAmounts, validateDigest, runSegmentDigest, runAllDigests, type Digest } from './digest.ts'
+import { recordedHeadlines, recordedRun } from './fixtures.ts'
+import type { ModelClient } from './llm.ts'
+import { DeskStore } from './store.ts'
+import { bundledFeeds } from './feeds.ts'
+
+const NOW = Date.UTC(2026, 11, 22, 12)
+const manufacturing = recordedRun().segments.Manufacturing
+const headlines = recordedHeadlines('Manufacturing', NOW)
+
+// Source: the goal's checks - amount only when a cited headline states it, drop citations to no headline, stories with no sources, and empty pros or cons.
+describe('dollar amounts in headlines', () => {
+  it('reads the amount styles real headlines use', () => {
+    expect(dollarAmounts('DuPont acquiring Nelipak in $1.63B all-cash healthcare packaging deal')).toEqual([1.63e9])
+    expect(dollarAmounts('US Steel invests $475 million; a $1.1 trillion defense bill stalls')).toEqual([475e6, 1.1e12])
+    expect(dollarAmounts('Musk gives 20 billion dollars')).toEqual([20e9])
+    expect(dollarAmounts('Imports rose 0.8% in November')).toEqual([])
+  })
+})
+
+describe('validating recorded qwen3.8:27b output for Manufacturing', () => {
+  const digest = validateDigest(manufacturing.digest, headlines)
+  const story = digest.stories[0]
+
+  it('keeps the amounts the cited headlines state', () => {
+    const flows = story.money.map((m) => [m.from, m.to, m.amount_usd])
+    expect(flows).toContainEqual(['DuPont', 'Nelipak', 1_630_000_000])
+    expect(amountStated(1_630_000_000, [headlines[0]])).toBe(true)
+  })
+
+  it('drops an amount that no cited headline states, leaving the flow as amount not stated', () => {
+    const invented = JSON.parse(JSON.stringify(manufacturing.digest)) as Digest
+    invented.stories[0].money[0].amount_usd = 9_900_000_000
+    const checked = validateDigest(invented, headlines)
+    const flow = checked.stories[0].money.find((m) => m.from === 'DuPont')
+    expect(flow?.amount_usd).toBeNull()
+  })
+
+  it('drops citations to headlines that do not exist and a story left with no source', () => {
+    const raw = JSON.parse(JSON.stringify(manufacturing.digest)) as Digest
+    raw.stories[0].sources = [0, 9999, -1]
+    raw.stories[1].sources = [500]
+    const checked = validateDigest(raw, headlines)
+    expect(checked.stories[0].sources).toEqual([0])
+    expect(checked.stories.map((s) => s.title)).not.toContain(raw.stories[1].title)
+  })
+
+  it('removes pros and cons that only say nothing was stated', () => {
+    const raw = JSON.parse(JSON.stringify(manufacturing.digest)) as Digest
+    raw.stories[0].worker.pros = ['None explicitly stated.', 'New jobs may be created, such as 750 at Path Robotics.']
+    raw.stories[0].wealthy.cons = ['None stated']
+    const checked = validateDigest(raw, headlines)
+    expect(checked.stories[0].worker.pros).toEqual(['New jobs may be created, such as 750 at Path Robotics.'])
+    expect(checked.stories[0].wealthy.cons).toEqual([])
+  })
+
+  it('keeps at most four stories and the big-picture line', () => {
+    expect(digest.stories.length).toBeLessThanOrEqual(4)
+    expect(digest.big_picture).toMatch(/^Manufacturing faces mixed signals/)
+  })
+})
+
+describe('running a segment digest', () => {
+  const seeded = () => {
+    const store = new DeskStore(':memory:')
+    const feed = bundledFeeds('http://127.0.0.1:1200').find((f) => f.segment === 'Manufacturing')!
+    store.saveItems(feed, manufacturing.input.map((h) => ({ id: h.link, title: h.title, link: h.link, snippet: h.desc, publishedAt: NOW - h.age_h * 3_600_000 })), NOW)
+    return store
+  }
+  const replay: ModelClient = { model: 'qwen3.8:27b', completeJson: async () => manufacturing.digest }
+
+  it('saves a validated digest with the headlines it cited, and skips a segment with no recent headlines', async () => {
+    const store = seeded()
+    const id = await runSegmentDigest(store, replay, 'Manufacturing', { now: NOW })
+    const row = store.getDigest(id!)!
+    expect(row.model).toBe('qwen3.8:27b')
+    expect(row.headlines.length).toBe(manufacturing.input.length)
+    expect(await runSegmentDigest(store, replay, 'Startups', { now: NOW })).toBeNull()
+  })
+
+  it('keeps going when the model fails on one segment and reports the error', async () => {
+    const store = seeded()
+    const failing: ModelClient = { model: 'm', completeJson: async () => { throw new Error('Model endpoint answered 500') } }
+    const results = await runAllDigests(store, failing, { now: NOW })
+    expect(results.find((r) => r.segment === 'Manufacturing')?.error).toBe('Model endpoint answered 500')
+    expect(results).toHaveLength(7)
+  })
+})

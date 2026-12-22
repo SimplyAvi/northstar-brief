@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "preview": "vite preview",
+    "desk": "node server/desk/main.ts serve",
+    "desk:digest": "node server/desk/main.ts digest",
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -22,6 +24,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@types/sql.js": "^1.4.11",
+    "playwright-core": "^1.66.1",
     "typescript": "^7.0.2",
     "vitest": "^5.0.0"
   }

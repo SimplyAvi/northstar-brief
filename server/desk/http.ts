@@ -1,0 +1,129 @@
+import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { agentState, applyAgents, stopSiteAgent, type AgentEnvironment } from './agents.ts'
+import type { Digest, Story } from './digest.ts'
+import { SEGMENTS, type Segment } from './feeds.ts'
+import type { DeskService } from './service.ts'
+import { RETENTION_MS, type DigestRow, type Headline } from './store.ts'
+
+const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' }
+
+export interface DeskServerOptions { service: DeskService; staticDir: string | null; agents: AgentEnvironment; onQuit?: () => void }
+
+const send = (res: ServerResponse, status: number, body: unknown) => {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  res.end(JSON.stringify(body))
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(chunk as Buffer)
+  const text = Buffer.concat(chunks).toString('utf8')
+  return text ? (JSON.parse(text) as Record<string, unknown>) : {}
+}
+
+function presentStory(story: Story, index: number, headlines: Headline[]) {
+  return { ...story, index, links: story.sources.map((i) => headlines[i]).filter(Boolean).map((h) => ({ title: h.title, source: h.source, link: h.link })) }
+}
+
+function present(row: DigestRow) {
+  const digest = row.digest as Digest
+  return {
+    id: row.id,
+    segment: row.segment,
+    generatedAt: row.generatedAt,
+    model: row.model,
+    bigPicture: digest.big_picture,
+    stories: digest.stories.map((story, index) => presentStory(story, index, row.headlines)),
+  }
+}
+
+export function createDeskServer({ service, staticDir, agents, onQuit }: DeskServerOptions): Server {
+  const { store } = service
+  const route = async (req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams) => {
+    const method = req.method ?? 'GET'
+    const now = Date.now()
+    if (method === 'GET' && path === '/api/desk/digests') {
+      const date = query.get('date')
+      let rows: DigestRow[]
+      if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        const [y, m, d] = date.split('-').map(Number)
+        const start = new Date(y, m - 1, d).getTime()
+        const day = store.digestsBetween(start, start + 86_400_000)
+        rows = SEGMENTS.map((s) => day.find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
+      } else {
+        rows = SEGMENTS.map((s) => store.latestDigests().find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
+      }
+      return send(res, 200, { digests: rows.map(present) })
+    }
+    if (method === 'GET' && path === '/api/desk/dates') {
+      const dates = [...new Set(store.digestTimes(now - RETENTION_MS).map((t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }))]
+      return send(res, 200, { dates })
+    }
+    if (method === 'GET' && path === '/api/desk/recaps') {
+      const { weekly, recaps } = service.recaps()
+      return send(res, 200, { weekly, recaps: recaps.map((r) => ({ name: r.name, stories: r.stories.map((s) => ({ ...presentStory(s.story, s.storyIndex, s.headlines), digestId: s.digestId, segment: s.segment })) })) })
+    }
+    if (method === 'GET' && path === '/api/desk/status') return send(res, 200, { job: service.job, sources: store.listSourceStatus(), items: store.countItems(), model: service.modelConfig().model })
+    if (method === 'POST' && path === '/api/desk/refresh') {
+      const body = await readJson(req)
+      const segment = typeof body.segment === 'string' && (SEGMENTS as readonly string[]).includes(body.segment) ? (body.segment as Segment) : undefined
+      return send(res, service.startRefresh(segment) ? 202 : 409, { job: service.job })
+    }
+    if (method === 'GET' && path === '/api/desk/settings') return send(res, 200, { voiceSamples: service.voiceSamples(), model: { ...service.modelConfig(), apiKey: undefined }, feeds: service.feeds(), agents: agentState(agents) })
+    if (method === 'PUT' && path === '/api/desk/settings') {
+      const body = await readJson(req)
+      if (Array.isArray(body.voiceSamples)) service.setVoiceSamples(body.voiceSamples.map(String))
+      if (body.model && typeof body.model === 'object') service.setModelConfig(body.model as Record<string, string>)
+      return send(res, 200, { ok: true })
+    }
+    if (method === 'POST' && path === '/api/desk/feeds') {
+      const body = await readJson(req)
+      return send(res, 201, { feed: service.addFeed(String(body.name ?? ''), String(body.url ?? ''), String(body.segment ?? '')) })
+    }
+    if (method === 'DELETE' && path.startsWith('/api/desk/feeds/')) { service.removeFeed(decodeURIComponent(path.slice('/api/desk/feeds/'.length))); return send(res, 200, { ok: true }) }
+    if (method === 'POST' && path === '/api/desk/agents') {
+      const body = await readJson(req)
+      const errors = await applyAgents(agents, { site: !!body.site, schedule: !!body.schedule })
+      return send(res, errors.length ? 500 : 200, { agents: agentState(agents), errors })
+    }
+    if (method === 'POST' && path === '/api/desk/quit') {
+      send(res, 200, { ok: true })
+      if (onQuit) setTimeout(onQuit, 100)
+      else void stopSiteAgent(agents)
+      return
+    }
+    if (method === 'POST' && path === '/api/desk/drafts') {
+      const body = await readJson(req)
+      return send(res, 201, { draft: await service.draft(Number(body.digestId), Number(body.storyIndex), String(body.stance ?? ''), String(body.take ?? '')) })
+    }
+    if (method === 'GET' && path === '/api/desk/drafts') return send(res, 200, { drafts: store.listDrafts() })
+    const draftId = /^\/api\/desk\/drafts\/(\d+)$/.exec(path)
+    if (method === 'PUT' && draftId) {
+      const body = await readJson(req)
+      const status = ['draft', 'opened-x', 'copied-linkedin', 'posted'].includes(String(body.status)) ? (body.status as 'draft') : undefined
+      const updated = store.updateDraft(Number(draftId[1]), { ...(typeof body.xText === 'string' ? { xText: body.xText } : {}), ...(typeof body.linkedinText === 'string' ? { linkedinText: body.linkedinText } : {}), ...(status ? { status } : {}) }, now)
+      return updated ? send(res, 200, { draft: updated }) : send(res, 404, { error: 'Draft not found' })
+    }
+    return send(res, 404, { error: 'Not found' })
+  }
+
+  const serveStatic = (res: ServerResponse, path: string) => {
+    if (!staticDir) return send(res, 404, { error: 'Not found' })
+    const safe = normalize(path).replace(/^(\.\.[/\\])+/, '')
+    let file = join(staticDir, safe)
+    if (!file.startsWith(staticDir) || !existsSync(file) || statSync(file).isDirectory()) file = join(staticDir, 'index.html')
+    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' })
+    createReadStream(file).pipe(res)
+  }
+
+  return createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    if (url.pathname.startsWith('/api/desk/')) {
+      route(req, res, url.pathname, url.searchParams).catch((error) => { if (!res.headersSent) send(res, 400, { error: error instanceof Error ? error.message : 'Bad request' }) })
+      return
+    }
+    serveStatic(res, url.pathname)
+  })
+}

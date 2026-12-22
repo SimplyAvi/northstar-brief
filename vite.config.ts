@@ -17,6 +17,7 @@ function localRssBridge(): Plugin {
 
 export default defineConfig({
   plugins: [localRssBridge(), react()],
+  server: { proxy: { '/api/desk': 'http://127.0.0.1:4177' } },
   test: {
     environment: 'node',
   },

@@ -401,7 +401,7 @@ GitHub projects to inspect for UI inspiration:
 - Always-listening microphone by default.
 - Paid-only news provider dependency.
 - Claude-only implementation.
-- Social media integrations before the core dashboard works.
+- Automatic posting to social media. The Big picture page only fills in an X post and copies a LinkedIn post for the person to review and send; nothing is posted by the app.
 - iPhone app before the desktop dashboard and storage model are stable.
 
 ## Development requirements
@@ -417,4 +417,12 @@ GitHub projects to inspect for UI inspiration:
 
 This repository contains a TypeScript, React, and Vite desktop MVP. It provides the responsive dark dashboard, local first-run preferences, sample-content personalization, watchlist and history views, browser SpeechSynthesis read-aloud controls, and a local SQLite article/source-status repository persisted in IndexedDB when available. Live article history retains the newest 500 records, canonical local samples remain available, and legacy localStorage database snapshots migrate automatically.
 
-The Refresh latest action can use the free public Hacker News API and arXiv through the local RSS bridge when those sources are selected. Fetched articles are stored locally, searchable, and shown with their real source links. The app remains useful with no network or secrets: bundled samples have no external links, and failed live sources are explicitly marked as sample fallback in both the dashboard and Preferences. GDELT, other source adapters, generated answers, model calls, accounts, calendar, email, and background jobs are not connected yet.
+The Refresh latest action can use the free public Hacker News API and arXiv through the local RSS bridge when those sources are selected. Fetched articles are stored locally, searchable, and shown with their real source links. The app remains useful with no network or secrets: bundled samples have no external links, and failed live sources are explicitly marked as sample fallback in both the dashboard and Preferences. GDELT, other source adapters, accounts, calendar, and email are not connected yet.
+
+### Big picture page
+
+The **Big picture** page (rail item, `#/big-picture`) turns the headlines from 40 feeds into digests: the 35 NetNewsWire feeds (copied into `server/desk/subscriptions.opml`; X accounts come from a local RSSHub at `http://127.0.0.1:1200`, override with `RSSHUB_URL`), five manufacturing feeds, and the Federal Register significant-documents feed in place of its all-documents feed. A local Node server polls them every 15 minutes into a SQLite file (`~/Library/Application Support/northstar-brief/desk.sqlite`, override with `NORTHSTAR_DATA_DIR`) and keeps 30 days.
+
+At 6 AM, noon and 6 PM, and when you press **Refresh**, a local model through an OpenAI-compatible endpoint (default Ollama at `http://127.0.0.1:11434/v1`, model `qwen3.8:27b`; change both in Settings or with `DESK_MODEL_URL` and `DESK_MODEL`) writes up to four stories for each of seven segments: what happened, the players by kind, where the money goes, pros and cons for a common worker and for wealthy people and investors (labelled as analysis), what it means, and source links. A dollar amount is shown only when a cited headline states it. Tech, Finance and Manufacturing recaps show the top three stories of the day, and a seven-day recap on Fridays. From a story you can write your one-line take, pick a stance and get an X draft and a LinkedIn draft in your voice (samples in Settings), then **Open X filled in** or **Copy and open LinkedIn**. The app never posts for you.
+
+Run it with `npm run build && npm run desk` and open `http://127.0.0.1:4177/#/big-picture`. In **Settings** on that page, switch on *Site at login* and *Digests at 6 AM, noon and 6 PM* to install the two launch agents (logs go to `~/Library/Logs/northstar-brief`). The model and feeds are free to run locally; nothing here needs an account or key. The tests use saved real feeds and recorded real model output, so CI needs no Ollama; the browser test needs Chrome or a Playwright Chromium.
