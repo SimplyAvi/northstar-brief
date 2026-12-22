@@ -23,6 +23,9 @@ const placeholder = (res: ServerResponse, heading: string, text: string) => {
 }
 const updatingPage = (res: ServerResponse) => placeholder(res, 'Big picture is updating', 'The site is building the page for the latest change. This page reloads itself every 5 seconds.')
 
+/** Most headlines one topic page can list; the page says so when it reaches this. */
+const HEADLINE_CAP = 100
+
 const isFile = (file: string) => { try { return statSync(file).isFile() } catch { return false } }
 
 const send = (res: ServerResponse, status: number, body: unknown) => {
@@ -58,28 +61,31 @@ export function createDeskServer({ service, staticDir, agents, onQuit, site }: D
   const route = async (req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams) => {
     const method = req.method ?? 'GET'
     const now = Date.now()
-    if (method === 'GET' && path === '/api/desk/digests') {
-      const date = query.get('date')
-      let rows: DigestRow[]
+    /** One digest per segment: the chosen day's (YYYY-MM-DD) or the latest. */
+    const digestRows = (date: string | null): DigestRow[] => {
       if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
         const [y, m, d] = date.split('-').map(Number)
         const start = new Date(y, m - 1, d).getTime()
         const day = store.digestsBetween(start, start + 86_400_000)
-        rows = SEGMENTS.map((s) => day.find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
-      } else {
-        rows = SEGMENTS.map((s) => store.latestDigests().find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
+        return SEGMENTS.map((s) => day.find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
       }
-      return send(res, 200, { digests: rows.map(present) })
+      const latest = store.latestDigests()
+      return SEGMENTS.map((s) => latest.find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
     }
-    // Only the folder's own stored headlines: a topic page reads this, never another segment's rows.
+    if (method === 'GET' && path === '/api/desk/digests') return send(res, 200, { digests: digestRows(query.get('date')).map(present) })
+    // Only the folder's own headlines: a topic page reads this, never another segment's rows. On a past day it lists what that day's digest was shown.
     if (method === 'GET' && path === '/api/desk/headlines') {
       const segment = query.get('segment') ?? ''
       if (!(SEGMENTS as readonly string[]).includes(segment)) return send(res, 400, { error: 'Unknown segment' })
-      const items = store.recentItems([segment as Segment], now - SEGMENT_WINDOW_HOURS[segment as Segment] * 3_600_000, 60)
-      return send(res, 200, { segment, headlines: items.map((i) => ({ title: i.title, source: i.source, link: i.link, publishedAt: i.publishedAt })) })
+      const date = query.get('date')
+      const past = date ? digestRows(date).find((r) => r.segment === segment) : undefined
+      const items = date
+        ? (past?.headlines ?? [])
+        : store.recentItems([segment as Segment], now - SEGMENT_WINDOW_HOURS[segment as Segment] * 3_600_000, HEADLINE_CAP)
+      return send(res, 200, { segment, cap: HEADLINE_CAP, headlines: items.map((i) => ({ title: i.title, source: i.source, link: i.link, publishedAt: i.publishedAt })) })
     }
     if (method === 'GET' && path === '/api/desk/connections') {
-      const rows = SEGMENTS.map((s) => store.latestDigests().find((r) => r.segment === s)).filter((r): r is DigestRow => !!r)
+      const rows = digestRows(query.get('date'))
       return send(res, 200, { connections: buildConnections(rows), topics: rows.map((r) => ({ segment: r.segment, stories: (r.digest as Digest).stories.length })) })
     }
     if (method === 'GET' && path === '/api/desk/dates') {

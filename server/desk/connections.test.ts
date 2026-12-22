@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildConnections } from './connections.ts'
-import { DeskStore } from './store.ts'
+import { DeskStore, type DigestRow } from './store.ts'
 import { seedRecordedDigests } from './seed.ts'
 import { recordedRun } from './fixtures.ts'
 import type { Digest } from './digest.ts'
@@ -20,11 +20,17 @@ describe('topic connections from the recorded run', async () => {
   })
 
   it('does not link topics that share no player', () => {
-    expect(names('AI and tech', 'Manufacturing')).toBeUndefined()
+    expect(names('Startups', 'Government policy')).toBeUndefined()
   })
 
   it('never links topics only through the public or workers', () => {
-    expect(connections.flatMap((c) => c.shared).filter((p) => p.kind === 'public' || p.kind === 'workers')).toEqual([])
+    const digest = (segment: string, players: Array<{ name: string; kind: string }>) => ({ segment, digest: { big_picture: '', stories: [{ players }] } }) as unknown as DigestRow
+    const linked = buildConnections([
+      digest('News', [{ name: 'American workers', kind: 'workers' }, { name: 'The public', kind: 'public' }, { name: 'Exxon', kind: 'company' }]),
+      digest('Startups', [{ name: 'American workers', kind: 'workers' }, { name: 'The public', kind: 'public' }, { name: 'Exxon', kind: 'company' }]),
+      digest('Manufacturing', [{ name: 'American workers', kind: 'workers' }, { name: 'The public', kind: 'public' }]),
+    ])
+    expect(linked.map((c) => [c.a, c.b, c.shared.map((p) => p.name)])).toEqual([['News', 'Startups', ['Exxon']]])
   })
 
   it('lists the strongest link first', () => {
@@ -33,7 +39,7 @@ describe('topic connections from the recorded run', async () => {
   })
 })
 
-// Source: NOB-14 - a replayed run cited the wrong headline for 18 of its 84 citations because equal-age headlines swapped places.
+// Source: the recorded-run replay bug where a replayed run cited the wrong headline for 18 of its 84 citations because equal-age headlines swapped places.
 describe('recorded citations after replay', async () => {
   const store = new DeskStore(':memory:')
   await seedRecordedDigests(store, NOW)

@@ -10,6 +10,7 @@ import { recordedModel, seedRecordedDigests } from './seed.ts'
 import { createDeskServer } from './http.ts'
 import { DeskService } from './service.ts'
 import { DeskStore } from './store.ts'
+import type { Digest } from './digest.ts'
 import type { AgentEnvironment } from './agents.ts'
 import { BufferStandIn } from './buffer-standin.ts'
 import { macKeychain } from './keychain.ts'
@@ -34,6 +35,12 @@ beforeAll(async () => {
   const store = new DeskStore(':memory:')
   deskStore = store
   await seedRecordedDigests(store, NOW)
+  // The recorded run predates worker and wealthy calls, so one story gets them here to render a call on a card.
+  const cyber = store.latestDigests().find((r) => r.segment === 'Cybersecurity')!
+  const shiny = (cyber.digest as Digest).stories.find((st) => /ShinyHunters Indictment/.test(st.title))!
+  shiny.worker_call = { verdict: 'mixed', reason: 'Charges deter hackers but breached employers still pay the costs.' }
+  shiny.wealthy_call = { verdict: 'pays', reason: 'Named companies face breach costs and lawsuits.' }
+  store.db.prepare('UPDATE digests SET digest = ? WHERE id = ?').run(JSON.stringify(cyber.digest), cyber.id)
   // The key goes through the real keychain code into a stand-in `security` program; the developer's own keychain is never touched.
   keychainFile = join(outDir, 'keychain.json')
   process.env.FAKE_KEYCHAIN_FILE = keychainFile
@@ -104,6 +111,8 @@ describe('Big picture in a real browser', () => {
     expect(await card.locator('.bp-players > div', { has: page.getByText('Government', { exact: true }) }).locator('li', { hasText: 'US Department of Justice' }).count()).toBe(1)
     expect(await card.getByRole('heading', { name: 'Common worker' }).count()).toBe(1)
     expect(await card.getByRole('heading', { name: 'Wealthy and investors' }).count()).toBe(1)
+    expect(await card.locator('.bp-call-mixed').innerText()).toBe('Common worker: Mixed Charges deter hackers but breached employers still pay the costs.')
+    expect(await card.locator('.bp-call-pays').innerText()).toBe('Wealthy and investors: Pays Named companies face breach costs and lawsuits.')
     expect(await Promise.all((await card.locator('.bp-sources a').all()).map((link) => link.getAttribute('href')))).toEqual([
       'https://www.securityweek.com/us-charges-two-suspected-shinyhunters-hackers-held-in-france/',
       'https://www.bleepingcomputer.com/news/security/us-charges-shinyhunters-members-over-breachforums-operation/',
@@ -114,39 +123,61 @@ describe('Big picture in a real browser', () => {
     await page.close()
   }, 60_000)
 
-  // Source: "when I go from different pages, like from world to another page, it's the same information on both pages ... it should be based off of the folders".
-  it('gives each topic page its own address and only its own folder headlines and stories', async () => {
+  // Source: moving between topic pages from the rail showed the same content, and the person wanted each page to hold all the news of its own folder.
+  it('walks World, Cybersecurity and Manufacturing from the rail, each with all of its own headlines and stories and none of the others', async () => {
     const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
-    const seen: Record<string, { headlines: string[]; stories: string[] }> = {}
-    for (const [slug, label] of [['world', 'World'], ['cybersecurity', 'Cybersecurity'], ['manufacturing', 'Manufacturing']] as const) {
-      await page.goto(`${baseUrl}/#/big-picture`)
-      await page.getByRole('group', { name: 'Topics' }).getByRole('link', { name: label, exact: true }).click()
-      await page.waitForURL(`**/#/big-picture/${slug}`)
+    await page.addInitScript(() => localStorage.setItem('northstar-brief-onboarded', 'true'))
+    await page.goto(`${baseUrl}/`)
+    const rail = page.getByRole('complementary', { name: 'Primary navigation' })
+    const read = async (label: string) => {
       await page.getByRole('region', { name: `${label} headlines` }).waitFor()
-      seen[slug] = {
-        headlines: await page.locator('.bp-headlines li a').allInnerTexts(),
-        stories: await page.locator('.bp-list button').evaluateAll((els) => els.map((el) => el.textContent ?? '')),
-      }
-      expect(await page.getByRole('group', { name: 'Topics' }).getByRole('link', { name: label, exact: true }).getAttribute('aria-current')).toBe('page')
+      const shown = Number(/^(\d+) from this folder/.exec(await page.locator('.bp-headlines h3 small').innerText())![1])
+      const headlines = await page.locator('.bp-headlines li a').allInnerTexts()
+      expect(headlines.length).toBe(shown)
+      const stories = await page.locator('.bp-list button').evaluateAll((els) => els.map((el) => el.childNodes[1].textContent ?? ''))
+      const labels = await page.locator('.bp-list button span').evaluateAll((els) => els.map((el) => el.textContent ?? ''))
+      return { headlines, stories, labels }
     }
-    const lists = Object.values(seen)
-    for (const one of lists) { expect(one.headlines.length).toBeGreaterThan(0); expect(one.stories.length).toBeGreaterThan(0) }
-    const all = lists.flatMap((l) => [...l.headlines, ...l.stories])
-    expect(new Set(all).size).toBe(all.length)
-    // Moving between pages by the browser's own back button returns to the earlier topic.
+    const seen: Record<string, Awaited<ReturnType<typeof read>>> = {}
+    for (const [slug, label] of [['world', 'World'], ['cybersecurity', 'Cybersecurity'], ['manufacturing', 'Manufacturing']] as const) {
+      await rail.getByRole('link', { name: label, exact: true }).click()
+      await page.waitForURL(`**/#/big-picture/${slug}`)
+      seen[slug] = await read(label)
+      expect(await rail.getByRole('link', { name: label, exact: true }).getAttribute('aria-current')).toBe('page')
+      expect(await rail.locator('a.active').allInnerTexts()).toEqual([label])
+      expect(new Set(seen[slug].labels)).toEqual(new Set([label]))
+      await page.goto(`${baseUrl}/`)
+    }
+    expect(seen.world.headlines.length).toBe(30)
+    const titles = Object.values(seen).flatMap((l) => [...l.headlines, ...l.stories])
+    expect(new Set(titles).size).toBe(titles.length)
+
+    await rail.getByRole('link', { name: 'World', exact: true }).click()
+    await rail.getByRole('link', { name: 'Cybersecurity', exact: true }).click()
+    await page.getByRole('region', { name: 'Cybersecurity headlines' }).waitFor()
     await page.goBack()
-    await page.waitForURL('**/#/big-picture')
+    await page.waitForURL('**/#/big-picture/world')
+    await page.getByRole('region', { name: 'World headlines' }).waitFor()
+    expect(await page.locator('.bp-headlines li a').allInnerTexts()).toEqual(seen.world.headlines)
+
+    // The day's own digest answers for a chosen past day, and the chart takes the same date.
+    const d = new Date(NOW)
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const dayHeadlines = await (await fetch(`${baseUrl}/api/desk/headlines?segment=News&date=${day}`)).json() as { headlines: unknown[] }
+    expect(dayHeadlines.headlines.length).toBe(30)
+    const noDay = await (await fetch(`${baseUrl}/api/desk/connections?date=2001-01-01`)).json() as { connections: unknown[] }
+    expect(noDay.connections).toEqual([])
     await page.close()
   }, 60_000)
 
-  // Source: "summarize how one relates to another, making a chart in order to see what is relevant to one another".
+  // Source: the need for a chart of how one topic relates to another, so the person can see what is relevant to what.
   it('draws a chart of the topics that share players and lists the shared names', async () => {
     const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
     await page.goto(`${baseUrl}/#/big-picture`)
     await page.getByRole('img', { name: /Chart of \d+ links between topics/ }).waitFor()
     const rows = await page.locator('.bp-links li').allInnerTexts()
     expect(rows.some((r) => r.includes('AI and tech ↔ Startups') && r.includes('Anthropic') && r.includes('OpenAI'))).toBe(true)
-    expect(rows.some((r) => r.includes('AI and tech ↔ Manufacturing'))).toBe(false)
+    expect(rows.some((r) => r.includes('Startups ↔ Government policy'))).toBe(false)
     expect(await page.locator('line[data-link]').count()).toBe(rows.length)
     await page.close()
   }, 60_000)
