@@ -153,8 +153,14 @@ describe('Big picture in a real browser', () => {
     expect(new Set(titles).size).toBe(titles.length)
 
     await rail.getByRole('link', { name: 'World', exact: true }).click()
+    await page.getByRole('region', { name: 'World headlines' }).waitFor()
+    // A slow answer for the next folder must not leave the World list standing under the Cybersecurity page.
+    await page.route('**/api/desk/headlines?segment=Cybersecurity*', async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue() })
     await rail.getByRole('link', { name: 'Cybersecurity', exact: true }).click()
+    await page.getByRole('group', { name: 'Topics' }).locator('a[aria-current="page"]', { hasText: 'Cybersecurity' }).waitFor()
+    expect(await page.locator('.bp-headlines').count()).toBe(0)
     await page.getByRole('region', { name: 'Cybersecurity headlines' }).waitFor()
+    await page.unroute('**/api/desk/headlines?segment=Cybersecurity*')
     await page.goBack()
     await page.waitForURL('**/#/big-picture/world')
     await page.getByRole('region', { name: 'World headlines' }).waitFor()
@@ -165,6 +171,8 @@ describe('Big picture in a real browser', () => {
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     const dayHeadlines = await (await fetch(`${baseUrl}/api/desk/headlines?segment=News&date=${day}`)).json() as { headlines: unknown[] }
     expect(dayHeadlines.headlines.length).toBe(30)
+    const otherDay = await (await fetch(`${baseUrl}/api/desk/headlines?segment=News&date=2001-01-01`)).json() as { headlines: unknown[] }
+    expect(otherDay.headlines).toEqual([])
     const noDay = await (await fetch(`${baseUrl}/api/desk/connections?date=2001-01-01`)).json() as { connections: unknown[] }
     expect(noDay.connections).toEqual([])
     await page.close()
