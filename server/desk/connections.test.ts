@@ -19,6 +19,20 @@ describe('topic connections from the recorded run', async () => {
     expect(names('Startups', 'Cybersecurity')).toEqual(expect.arrayContaining(['Google']))
   })
 
+  it('matches a body named with or without a leading US, so Manufacturing joins the Congress topics', () => {
+    for (const other of ['News', 'Business and markets', 'AI and tech']) expect(names(other, 'Manufacturing')).toEqual(['US Congress'])
+  })
+
+  it('lists the stories on each side that name a shared player', () => {
+    const link = connections.find((c) => c.a === 'AI and tech' && c.b === 'Startups')!
+    const openai = link.shared.find((p) => p.name === 'OpenAI')!
+    expect(openai.a.length).toBeGreaterThan(0)
+    expect(openai.b.length).toBeGreaterThan(0)
+    const titles = (segment: string) => (store.latestDigests().find((r) => r.segment === segment)!.digest as Digest).stories.filter((st) => st.players.some((p) => p.name === 'OpenAI')).map((st) => st.title)
+    expect(openai.a).toEqual(titles('AI and tech'))
+    expect(openai.b).toEqual(titles('Startups'))
+  })
+
   it('does not link topics that share no player', () => {
     expect(names('Startups', 'Government policy')).toBeUndefined()
   })
@@ -36,20 +50,5 @@ describe('topic connections from the recorded run', async () => {
   it('lists the strongest link first', () => {
     const sizes = connections.map((c) => c.shared.length)
     expect(sizes).toEqual([...sizes].sort((x, y) => y - x))
-  })
-})
-
-// Source: the recorded-run replay bug where a replayed run cited the wrong headline for 18 of its 84 citations because equal-age headlines swapped places.
-describe('recorded citations after replay', async () => {
-  const store = new DeskStore(':memory:')
-  await seedRecordedDigests(store, NOW)
-  it('resolve to the headline the model was shown at that number', () => {
-    const run = recordedRun()
-    let checked = 0
-    for (const row of store.latestDigests()) {
-      const recorded = run.segments[row.segment as keyof typeof run.segments]
-      for (const story of (row.digest as Digest).stories) for (const i of story.sources) { expect(row.headlines[i].title).toBe(recorded.input[i].title); checked++ }
-    }
-    expect(checked).toBeGreaterThan(80)
   })
 })

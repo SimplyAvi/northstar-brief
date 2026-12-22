@@ -104,9 +104,9 @@ const EMPTY_PRO_CON = /^\s*(none|n\/a|nothing|no\b.*\b(stated|mentioned|provided
 const cleanList = (list: unknown): string[] =>
   Array.isArray(list) ? list.filter((s): s is string => typeof s === 'string' && s.trim().length > 3 && !EMPTY_PRO_CON.test(s)).map((s) => s.trim()) : []
 
-const callOf = <K extends string>(key: K, raw: unknown): { [P in K]?: Call } => {
+const callOf = (raw: unknown): Call | undefined => {
   const c = raw as Partial<Call> | undefined
-  return c && (CALL_VERDICTS as readonly unknown[]).includes(c.verdict) && typeof c.reason === 'string' && c.reason.trim() ? ({ [key]: { verdict: c.verdict, reason: c.reason.trim() } } as { [P in K]?: Call }) : {}
+  return c && (CALL_VERDICTS as readonly unknown[]).includes(c.verdict) && typeof c.reason === 'string' && c.reason.trim() ? { verdict: c.verdict!, reason: c.reason.trim() } : undefined
 }
 
 /**
@@ -135,8 +135,8 @@ export function validateDigest(raw: unknown, headlines: Headline[]): Digest {
       worker: { pros: cleanList(candidate.worker?.pros), cons: cleanList(candidate.worker?.cons) },
       wealthy: { pros: cleanList(candidate.wealthy?.pros), cons: cleanList(candidate.wealthy?.cons) },
       what_it_means: typeof candidate.what_it_means === 'string' ? candidate.what_it_means : '',
-      ...callOf('worker_call', candidate.worker_call),
-      ...callOf('wealthy_call', candidate.wealthy_call),
+      worker_call: callOf(candidate.worker_call),
+      wealthy_call: callOf(candidate.wealthy_call),
       manufacturing: candidate.manufacturing === true,
       sources,
     })

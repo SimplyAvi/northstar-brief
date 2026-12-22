@@ -109,3 +109,6 @@ textarea:focus { outline: 0; border-color: #d8ff69; }
 .bp-links li { padding: 9px 0; border-top: 1px solid rgba(255,255,255,.07); font-size: 13px; display: grid; gap: 3px; }
 .bp-links span { color: #aeb4c0; }
 a.chip { text-decoration: none; }
+.bp-link-stories { margin-top: 4px; }
+.bp-links .bp-link-stories li { border-top: 0; padding: 4px 0 4px 10px; border-left: 2px solid rgba(215,255,105,.25); }
+.bp-link-stories small { color: #7e8594; font-size: 11px; line-height: 1.4; }

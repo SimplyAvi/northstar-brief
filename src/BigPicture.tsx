@@ -52,7 +52,8 @@ function ConnectionsPage({ date, version }: { date: string; version: unknown }) 
       {data.connections.map((c) => { const p = at(c.a); const q = at(c.b); return <line key={`${c.a}|${c.b}`} data-link={`${c.a}|${c.b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="#d7ff69" strokeOpacity={0.25 + 0.6 * (c.shared.length / widest)} strokeWidth={1 + 5 * (c.shared.length / widest)} /> })}
       {SEGMENT_TABS.map((s) => { const p = at(s); return <a key={s} href={hrefOf({ kind: 'segment', name: s })}><circle cx={p.x} cy={p.y} r="7" fill="#d7ff69" /><text x={p.x + (p.x > 310 ? 14 : p.x < 290 ? -14 : 0)} y={p.y + (Math.abs(p.x - 300) < 10 ? (p.y > 215 ? 24 : -14) : 4)} textAnchor={p.x > 310 ? 'start' : p.x < 290 ? 'end' : 'middle'} fill="#e8eaf0" fontSize="12">{topicLabel(s)}</text></a> })}
     </svg>
-    <ul className="bp-links" aria-label="Shared players">{data.connections.length ? data.connections.map((c) => <li key={`${c.a}|${c.b}`}><strong>{topicLabel(c.a)} ↔ {topicLabel(c.b)}</strong><span>{c.shared.map((p) => p.name).join(', ')}</span></li>) : <li>No topic shares a player yet.</li>}</ul>
+    <ul className="bp-links" aria-label="Shared players">{data.connections.length ? data.connections.map((c) => <li key={`${c.a}|${c.b}`}><strong>{topicLabel(c.a)} ↔ {topicLabel(c.b)}</strong><span>{c.shared.map((p) => p.name).join(', ')}</span>
+      <ul className="bp-link-stories">{c.shared.map((p) => <li key={p.name}><b>{p.name}</b><small>{topicLabel(c.a)}: {p.a.join('; ')}</small><small>{topicLabel(c.b)}: {p.b.join('; ')}</small></li>)}</ul></li>) : <li>No topic shares a player yet.</li>}</ul>
   </section>
 }
 

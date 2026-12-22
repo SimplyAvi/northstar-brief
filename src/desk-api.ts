@@ -33,7 +33,7 @@ export interface DeskStory {
 }
 export interface DeskCall { verdict: 'gains' | 'pays' | 'mixed' | 'neutral'; reason: string }
 export interface DeskHeadline { title: string; source: string; link: string; publishedAt: number }
-export interface DeskConnection { a: string; b: string; shared: Array<{ name: string; kind: string }> }
+export interface DeskConnection { a: string; b: string; shared: Array<{ name: string; kind: string; a: string[]; b: string[] }> }
 export interface DeskDigest { id: number; segment: string; generatedAt: number; model: string; bigPicture: string; stories: DeskStory[] }
 export interface DeskRecap { name: string; stories: Array<DeskStory & { digestId: number; segment: string }> }
 export interface DeskDraft { id: number; digestId: number; storyIndex: number; storyTitle: string; stance: string; take: string; xText: string; linkedinText: string; warnings: string[]; status: string }
