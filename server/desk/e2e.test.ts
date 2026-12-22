@@ -114,6 +114,9 @@ describe('Big picture in a real browser', () => {
     await page.getByRole('button', { name: 'Find my channels' }).click()
     await page.getByText('Channels loaded from Buffer.').waitFor()
     expect(await page.getByLabel('Posting times').inputValue()).toBe('08:30, 12:30')
+    await page.getByLabel('Posting times').fill('09:15')
+    await page.getByRole('button', { name: 'Save times' }).click()
+    await page.getByText('Posting times saved.').waitFor()
     expect(JSON.parse(readFileSync(keychainFile, 'utf8'))).toEqual({ 'northstar-brief/buffer-api-key': BUFFER_KEY })
     const settingsReply = await (await fetch(`${baseUrl}/api/desk/settings`)).text()
     const publishingReply = await (await fetch(`${baseUrl}/api/desk/publishing`)).text()
@@ -136,7 +139,7 @@ describe('Big picture in a real browser', () => {
     await page.getByText('Scheduled', { exact: true }).first().waitFor()
     expect(buffer.posts.map((p) => p.channelId)).toEqual(['ch-x', 'ch-li'])
     expect(buffer.posts[0].text).toBe('Reshoring money is moving, but who pays for the delays?')
-    for (const post of buffer.posts) { const day = new Date(post.dueAt).getDay(); expect(day >= 1 && day <= 5).toBe(true) }
+    for (const post of buffer.posts) { const due = new Date(post.dueAt); expect(due.getDay() >= 1 && due.getDay() <= 5).toBe(true); expect([due.getHours(), due.getMinutes()]).toEqual([9, 15]) }
     expect(await page.getByText('Scheduled', { exact: true }).count()).toBe(2)
     expect(await approve.count()).toBe(0)
 

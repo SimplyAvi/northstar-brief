@@ -100,7 +100,7 @@ function PublishingSettings({ onDone }: { onDone: (message: string) => void }) {
   const [info, setInfo] = useState<DeskPublishing | null>(null)
   const [key, setKey] = useState('')
   const [times, setTimes] = useState('')
-  const load = useCallback(async () => { const p = await deskFetch<DeskPublishing>('publishing'); setInfo(p); setTimes(p.times.join(', ')) }, [])
+  const load = useCallback(async () => { const p = await deskFetch<DeskPublishing>('publishing'); setInfo(p); setTimes((typed) => typed || p.times.join(', ')) }, [])
   useEffect(() => { void load().catch(() => {}) }, [load])
   const run = async (work: () => Promise<unknown>, done: string) => { try { await work(); onDone(done); await load() } catch (e) { onDone(e instanceof Error ? e.message : 'Failed') } }
   if (!info) return null

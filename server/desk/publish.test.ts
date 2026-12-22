@@ -154,6 +154,16 @@ describe('publishing approved drafts to Buffer', () => {
     await expect(publisher.connect()).rejects.toThrow('Buffer refused the key')
   })
 
+  it('sends nothing for an empty post or a channel the person has not chosen', async () => {
+    await connected()
+    store.updateDraft(draftId, { xText: '   ' }, TUESDAY_10AM)
+    expect((await publisher.approve(draftId, ['x'])).problems).toEqual(['X: The post is empty.'])
+    publisher.configure({ channels: { linkedin: '' } })
+    expect((await publisher.approve(draftId, ['linkedin'])).problems).toEqual(['LinkedIn: Choose your LinkedIn channel in Settings first.'])
+    await expect(publisher.approve(draftId, [])).rejects.toThrow('Pick X, LinkedIn or both')
+    expect(standIn.requests.some((r) => r.operation === 'createPost')).toBe(false)
+  })
+
   it('refuses a channel that is not an X channel for the X target', async () => {
     await connected()
     expect(() => publisher.configure({ channels: { x: 'ch-li' } })).toThrow('not one of your X channels')
