@@ -1,6 +1,6 @@
-export const SEGMENT_TABS = ['News', 'Business and markets', 'AI and tech', 'Government policy', 'Jobs and economy', 'Startups', 'Manufacturing'] as const
+export const SEGMENT_TABS = ['News', 'Business and markets', 'AI and tech', 'Government policy', 'Jobs and economy', 'Startups', 'Manufacturing', 'Cybersecurity'] as const
 export const RECAP_TABS = ['Tech', 'Finance', 'Manufacturing'] as const
-export const PLAYER_KIND_LABELS: Record<string, string> = { company: 'Companies', government: 'Government', person: 'People', investor: 'Investors', workers: 'Workers', public: 'The public' }
+export const PLAYER_KIND_LABELS: Record<string, string> = { company: 'Companies', government: 'Government', person: 'People', investor: 'Investors', workers: 'Workers', public: 'The public', hackers: 'Hackers' }
 export const STANCES = ['agree', 'skeptical', 'explain'] as const
 
 export interface DeskStory {

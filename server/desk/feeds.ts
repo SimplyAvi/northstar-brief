@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { decodeEntities } from './rss.ts'
 
-export const SEGMENTS = ['News', 'Business and markets', 'AI and tech', 'Government policy', 'Jobs and economy', 'Startups', 'Manufacturing'] as const
+export const SEGMENTS = ['News', 'Business and markets', 'AI and tech', 'Government policy', 'Jobs and economy', 'Startups', 'Manufacturing', 'Cybersecurity'] as const
 export type Segment = (typeof SEGMENTS)[number]
 
 export interface Feed {
@@ -34,6 +34,17 @@ export const manufacturingFeeds = (rsshub: string): Feed[] => [
   { id: 'nam-x', name: 'NAM (X)', url: `${rsshub}/twitter/user/ShopFloorNAM`, segment: 'Manufacturing' },
 ]
 
+// No X accounts here: X reads go through RSSHub's shared guest budget (about 50 per 15 minutes), which the bundled X feeds already use.
+export const cybersecurityFeeds = (): Feed[] => [
+  { id: 'cybersecurity-dive', name: 'Cybersecurity Dive', url: 'https://www.cybersecuritydive.com/feeds/news/', segment: 'Cybersecurity' },
+  { id: 'krebs-on-security', name: 'Krebs on Security', url: 'https://krebsonsecurity.com/feed/', segment: 'Cybersecurity' },
+  { id: 'bleepingcomputer', name: 'BleepingComputer', url: 'https://www.bleepingcomputer.com/feed/', segment: 'Cybersecurity' },
+  { id: 'the-hacker-news', name: 'The Hacker News', url: 'https://feeds.feedburner.com/TheHackersNews', segment: 'Cybersecurity' },
+  { id: 'the-record', name: 'The Record', url: 'https://therecord.media/feed/', segment: 'Cybersecurity' },
+  { id: 'securityweek', name: 'SecurityWeek', url: 'https://www.securityweek.com/feed/', segment: 'Cybersecurity' },
+  { id: 'cisa-advisories', name: 'CISA advisories', url: 'https://www.cisa.gov/cybersecurity-advisories/all.xml', segment: 'Cybersecurity' },
+]
+
 export function feedId(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 80)
 }
@@ -55,5 +66,5 @@ export function parseOpml(opml: string, rsshub: string): Feed[] {
 }
 
 export function bundledFeeds(rsshub: string, opmlPath = new URL('./subscriptions.opml', import.meta.url)): Feed[] {
-  return [...parseOpml(readFileSync(opmlPath, 'utf8'), rsshub), ...manufacturingFeeds(rsshub)]
+  return [...parseOpml(readFileSync(opmlPath, 'utf8'), rsshub), ...manufacturingFeeds(rsshub), ...cybersecurityFeeds()]
 }

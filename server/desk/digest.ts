@@ -3,7 +3,7 @@ import type { ChatMessage, ModelClient } from './llm.ts'
 import { SEGMENTS, type Segment } from './feeds.ts'
 import type { DeskStore, Headline } from './store.ts'
 
-export const PLAYER_KINDS = ['company', 'government', 'person', 'investor', 'workers', 'public'] as const
+export const PLAYER_KINDS = ['company', 'government', 'person', 'investor', 'workers', 'public', 'hackers'] as const
 export type PlayerKind = (typeof PLAYER_KINDS)[number]
 
 export interface Story {
@@ -24,7 +24,7 @@ export interface Digest { big_picture: string; stories: Story[] }
 const HOUR = 3_600_000
 /** Hours of headlines per segment; slower-moving segments look further back. */
 export const SEGMENT_WINDOW_HOURS: Record<Segment, number> = {
-  News: 24, 'Business and markets': 24, 'AI and tech': 24, 'Government policy': 48, 'Jobs and economy': 72, Startups: 24, Manufacturing: 168,
+  News: 24, 'Business and markets': 24, 'AI and tech': 24, 'Government policy': 48, 'Jobs and economy': 72, Startups: 24, Manufacturing: 168, Cybersecurity: 24,
 }
 export const MAX_HEADLINES = 40
 export const MAX_STORIES = 4
