@@ -64,6 +64,21 @@ export interface DraftRow {
   updatedAt: number
 }
 
+export type PublishTarget = 'x' | 'linkedin'
+
+export interface PublicationRow {
+  id: number
+  draftId: number
+  target: PublishTarget
+  channelId: string
+  text: string
+  postId: string
+  dueAt: number
+  status: string
+  createdAt: number
+  updatedAt: number
+}
+
 const schema = `
 CREATE TABLE IF NOT EXISTS items (
   id TEXT PRIMARY KEY, source_id TEXT NOT NULL, source TEXT NOT NULL, segment TEXT NOT NULL,
@@ -83,6 +98,11 @@ CREATE TABLE IF NOT EXISTS drafts (
   id INTEGER PRIMARY KEY AUTOINCREMENT, digest_id INTEGER NOT NULL, story_index INTEGER NOT NULL, story_title TEXT NOT NULL,
   stance TEXT NOT NULL, take TEXT NOT NULL, x_text TEXT NOT NULL, linkedin_text TEXT NOT NULL, warnings TEXT NOT NULL,
   status TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS publications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, draft_id INTEGER NOT NULL, target TEXT NOT NULL, channel_id TEXT NOT NULL, text TEXT NOT NULL,
+  post_id TEXT NOT NULL, due_at INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  UNIQUE (draft_id, target)
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `
@@ -207,6 +227,36 @@ export class DeskStore {
     const next = { ...this.draftFrom(current), ...patch }
     this.db.prepare('UPDATE drafts SET x_text = ?, linkedin_text = ?, status = ?, updated_at = ? WHERE id = ?').run(next.xText, next.linkedinText, next.status, now, id)
     return { ...next, updatedAt: now }
+  }
+
+  private publicationFrom(r: Record<string, string | number>): PublicationRow {
+    return { id: Number(r.id), draftId: Number(r.draft_id), target: r.target as PublishTarget, channelId: String(r.channel_id), text: String(r.text), postId: String(r.post_id), dueAt: Number(r.due_at), status: String(r.status), createdAt: Number(r.created_at), updatedAt: Number(r.updated_at) }
+  }
+
+  /** The unique (draft, target) pair means a draft can reach a channel once, however many times Approve is pressed. */
+  savePublication(row: Omit<PublicationRow, 'id'>): PublicationRow | null {
+    const result = this.db.prepare('INSERT OR IGNORE INTO publications (draft_id, target, channel_id, text, post_id, due_at, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(row.draftId, row.target, row.channelId, row.text, row.postId, row.dueAt, row.status, row.createdAt, row.updatedAt)
+    return Number(result.changes) ? { ...row, id: Number(result.lastInsertRowid) } : null
+  }
+
+  listPublications(draftId?: number): PublicationRow[] {
+    const rows = (draftId === undefined ? this.db.prepare('SELECT * FROM publications ORDER BY id DESC LIMIT 200').all() : this.db.prepare('SELECT * FROM publications WHERE draft_id = ? ORDER BY id').all(draftId)) as Array<Record<string, string | number>>
+    return rows.map((r) => this.publicationFrom(r))
+  }
+
+  /** Due times already held on a channel, so two approved posts never take the same slot. */
+  takenSlots(channelId: string): Set<number> {
+    return new Set((this.db.prepare("SELECT due_at FROM publications WHERE channel_id = ? AND status IN ('scheduled', 'sending')").all(channelId) as Array<{ due_at: number }>).map((r) => r.due_at))
+  }
+
+  updatePublication(id: number, status: string, dueAt: number | null, now: number) {
+    this.db.prepare('UPDATE publications SET status = ?, due_at = COALESCE(?, due_at), updated_at = ? WHERE id = ?').run(status, dueAt, now, id)
+  }
+
+  getDraft(id: number): DraftRow | null {
+    const row = this.db.prepare('SELECT * FROM drafts WHERE id = ?').get(id) as Record<string, string | number> | undefined
+    return row ? this.draftFrom(row) : null
   }
 
   getSetting<T>(key: string, fallback: T): T {

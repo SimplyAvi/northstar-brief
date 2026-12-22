@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,12 +11,17 @@ import { createDeskServer } from './http.ts'
 import { DeskService } from './service.ts'
 import { DeskStore } from './store.ts'
 import type { AgentEnvironment } from './agents.ts'
+import { BufferStandIn } from './buffer-standin.ts'
+import { macKeychain } from './keychain.ts'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const NOW = Date.now()
 let browser: Browser
 let baseUrl = ''
 let closeServer = () => {}
+const BUFFER_KEY = 'standin-buffer-key-not-real'
+const buffer = new BufferStandIn(BUFFER_KEY)
+let keychainFile = ''
 
 async function launch(): Promise<Browser> {
   try { return await chromium.launch({ channel: 'chrome' }) } catch { return chromium.launch() }
@@ -27,7 +32,11 @@ beforeAll(async () => {
   await build({ root, logLevel: 'silent', build: { outDir, emptyOutDir: true } })
   const store = new DeskStore(':memory:')
   await seedRecordedDigests(store, NOW)
-  const service = new DeskService({ store, rsshub: '', model: recordedModel, now: () => NOW })
+  // The key goes through the real keychain code into a stand-in `security` program; the captain's keychain is never touched.
+  keychainFile = join(outDir, 'keychain.json')
+  process.env.FAKE_KEYCHAIN_FILE = keychainFile
+  const secrets = macKeychain({ securityPath: fileURLToPath(new URL('./fixtures/fake-security.mjs', import.meta.url)) })
+  const service = new DeskService({ store, rsshub: '', model: recordedModel, now: () => NOW, secrets, bufferUrl: await buffer.start() })
   const agents: AgentEnvironment = { launchAgentsDir: join(outDir, 'agents'), logsDir: join(outDir, 'logs'), nodePath: 'node', projectDir: root, uid: 501, port: 0, launchctl: async () => ({ ok: true, output: '' }) }
   const server = createDeskServer({ service, staticDir: outDir, agents })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -36,7 +45,7 @@ beforeAll(async () => {
   browser = await launch()
 }, 180_000)
 
-afterAll(async () => { await browser?.close(); closeServer() })
+afterAll(async () => { await browser?.close(); closeServer(); buffer.stop() })
 
 // Source: the goal's end-to-end test - from Big picture to a filled-in X link, on a recorded model reply.
 describe('Big picture in a real browser', () => {
@@ -88,6 +97,49 @@ describe('Big picture in a real browser', () => {
     await page.getByRole('checkbox', { name: /Digests at 6 AM, noon and 6 PM/ }).click()
     await page.getByText('Digests will run at 6 AM, noon and 6 PM.').waitFor()
     expect(await page.getByRole('heading', { name: /^Feeds \(40\)/ }).count()).toBe(1)
+    await page.close()
+  }, 60_000)
+
+  // Source: the goal's end-to-end test - approve a draft and see it land in a local stand-in for the Buffer API.
+  it('saves a Buffer key, approves a draft and finds both posts queued in the Buffer stand-in, then reads back Sent', async () => {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
+    await page.goto(`${baseUrl}/#/big-picture`)
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByLabel('Buffer API key').fill(BUFFER_KEY)
+    await page.getByRole('button', { name: 'Save key' }).click()
+    await page.getByText('Buffer key saved in the Keychain.').waitFor()
+    await page.getByRole('button', { name: 'Find my channels' }).click()
+    await page.getByText('Channels loaded from Buffer.').waitFor()
+    expect(await page.getByLabel('Posting times').inputValue()).toBe('08:30, 12:30')
+    expect(JSON.parse(readFileSync(keychainFile, 'utf8'))).toEqual({ 'northstar-brief/buffer-api-key': BUFFER_KEY })
+    const settingsReply = await (await fetch(`${baseUrl}/api/desk/settings`)).text()
+    const publishingReply = await (await fetch(`${baseUrl}/api/desk/publishing`)).text()
+    expect(settingsReply + publishingReply).not.toContain(BUFFER_KEY)
+
+    await page.getByRole('button', { name: 'Manufacturing', exact: true }).first().click()
+    await page.getByRole('button', { name: /Defense and Tech Investment Surge/ }).click()
+    await page.getByLabel('Your one-line take (required)').fill('Investment money is flowing into reshoring but workers pay for the delays')
+    await page.getByRole('button', { name: 'Write drafts' }).click()
+    const xBox = page.getByLabel(/^X post/)
+    await xBox.waitFor()
+    const approve = page.getByRole('button', { name: 'Approve and schedule' })
+    await approve.waitFor()
+    expect(buffer.posts).toHaveLength(0)
+
+    await xBox.fill('Reshoring money is moving, but who pays for the delays?')
+    await approve.click()
+    await page.getByText('Scheduled', { exact: true }).first().waitFor()
+    expect(buffer.posts.map((p) => p.channelId)).toEqual(['ch-x', 'ch-li'])
+    expect(buffer.posts[0].text).toBe('Reshoring money is moving, but who pays for the delays?')
+    for (const post of buffer.posts) { const day = new Date(post.dueAt).getDay(); expect(day >= 1 && day <= 5).toBe(true) }
+    expect(await page.getByText('Scheduled', { exact: true }).count()).toBe(2)
+    expect(await approve.count()).toBe(0)
+
+    for (const post of buffer.posts) post.status = 'sent'
+    await page.getByRole('button', { name: 'Refresh status' }).click()
+    await page.getByText('Sent', { exact: true }).first().waitFor()
+    expect(await page.getByText('Sent', { exact: true }).count()).toBe(2)
     await page.close()
   }, 60_000)
 })

@@ -4,7 +4,9 @@ import { runAllDigests, runSegmentDigest, type Digest } from './digest.ts'
 import { generateDraft, STANCES, type Stance } from './drafts.ts'
 import { defaultModelConfig, openAiCompatibleClient, type ModelClient, type ModelConfig } from './llm.ts'
 import { buildRecap, RECAPS, type RecapName } from './recaps.ts'
-import type { DeskStore } from './store.ts'
+import { macKeychain, type SecretStore } from './keychain.ts'
+import { Publisher } from './publish.ts'
+import type { DeskStore, PublishTarget } from './store.ts'
 
 export interface JobState { running: boolean; step: string; startedAt: number | null; finishedAt: number | null; errors: string[] }
 
@@ -14,6 +16,9 @@ export interface DeskOptions {
   fetcher?: FeedFetcher
   model?: ModelClient
   now?: () => number
+  secrets?: SecretStore
+  bufferUrl?: string
+  bufferFetch?: typeof fetch
 }
 
 const DAY = 86_400_000
@@ -31,7 +36,10 @@ export class DeskService {
   constructor(options: DeskOptions) {
     this.options = options
     this.store = options.store
+    this.publisher = new Publisher({ store: options.store, secrets: options.secrets ?? macKeychain(), bufferUrl: options.bufferUrl, fetcher: options.bufferFetch, now: () => this.now() })
   }
+
+  readonly publisher: Publisher
 
   private now() { return this.options.now?.() ?? Date.now() }
 
@@ -123,4 +131,11 @@ export class DeskService {
     const id = this.store.saveDraft({ digestId, storyIndex, storyTitle: story.title, stance, take: take.trim(), ...result, status: 'draft', createdAt: now, updatedAt: now })
     return this.store.listDrafts().find((d) => d.id === id)!
   }
+}
+
+export async function approveDraft(service: DeskService, draftId: number, body: { targets: PublishTarget[]; xText?: string; linkedinText?: string }) {
+  // The text on screen is what the person approved, so it is saved first and then sent from the saved draft.
+  const patch = { ...(typeof body.xText === 'string' ? { xText: body.xText } : {}), ...(typeof body.linkedinText === 'string' ? { linkedinText: body.linkedinText } : {}) }
+  if (Object.keys(patch).length) service.store.updateDraft(draftId, patch, Date.now())
+  return service.publisher.approve(draftId, body.targets)
 }
