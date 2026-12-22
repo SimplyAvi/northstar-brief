@@ -23,7 +23,8 @@ export class BufferStandIn {
   failPosts = false
   private server: Server | null = null
 
-  constructor(readonly key: string) {}
+  readonly key: string
+  constructor(key: string) { this.key = key }
 
   async start(): Promise<string> {
     this.server = createServer((req, res) => {
