@@ -36,7 +36,7 @@ function PublishBlock({ draft, x, linkedin, onError }: { draft: DeskDraft; x: st
   const load = useCallback(async () => { try { setInfo(await deskFetch<DeskPublishing>('publishing')) } catch { setInfo(null) } }, [])
   useEffect(() => { void load() }, [load, draft.id])
   if (!info || !info.keySaved || !info.channels.x && !info.channels.linkedin) return <p className="bp-none">To schedule posts, add your Buffer key and choose your channels in Settings. Nothing posts by itself.</p>
-  const mine = info.publications.filter((p) => p.draftId === draft.id)
+  const mine = info.publications.filter((p) => p.draftId === draft.id).sort((a, b) => (a.target < b.target ? 1 : -1))
   const available = (['x', 'linkedin'] as const).filter((t) => info.channels[t] && !mine.some((p) => p.target === t))
   const chosen = available.filter((t) => targets[t])
   const approve = async () => {
