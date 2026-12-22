@@ -93,6 +93,6 @@ describe('running a segment digest', () => {
     const failing: ModelClient = { model: 'm', completeJson: async () => { throw new Error('Model endpoint answered 500') } }
     const results = await runAllDigests(store, failing, { now: NOW })
     expect(results.find((r) => r.segment === 'Manufacturing')?.error).toBe('Model endpoint answered 500')
-    expect(results).toHaveLength(7)
+    expect(results).toHaveLength(8)
   })
 })

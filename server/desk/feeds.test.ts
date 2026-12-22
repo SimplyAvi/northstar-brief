@@ -4,14 +4,16 @@ import { parseFeed } from './rss.ts'
 import { fixture } from './fixtures.ts'
 
 // Source: the task's goal names 35 NetNewsWire feeds plus 5 manufacturing feeds, X feeds through RSSHub, and the Federal Register significant-documents feed.
+// The request to cover cybersecurity in the news and the summary adds 7 free cybersecurity feeds as their own segment.
 describe('bundled feed list', () => {
   const feeds = bundledFeeds('http://127.0.0.1:1200')
-  it('holds the 35 NetNewsWire feeds and 5 manufacturing feeds with unique ids', () => {
-    expect(feeds).toHaveLength(40)
+  it('holds the 35 NetNewsWire feeds, 5 manufacturing feeds and 7 cybersecurity feeds with unique ids', () => {
+    expect(feeds).toHaveLength(47)
     expect(feeds.filter((f) => f.segment === 'Manufacturing').map((f) => f.name)).toEqual(['Manufacturing Dive', 'Supply Chain Dive', 'NAM news', 'Census economic indicators', 'NAM (X)'])
-    expect(new Set(feeds.map((f) => f.id)).size).toBe(40)
+    expect(feeds.filter((f) => f.segment === 'Cybersecurity').map((f) => f.name)).toEqual(['Cybersecurity Dive', 'Krebs on Security', 'BleepingComputer', 'The Hacker News', 'The Record', 'SecurityWeek', 'CISA advisories'])
+    expect(new Set(feeds.map((f) => f.id)).size).toBe(47)
   })
-  it('reads X feeds from RSSHub at the configured address and covers all seven segments', () => {
+  it('reads X feeds from RSSHub at the configured address and covers all eight segments', () => {
     expect(feeds.filter((f) => f.url.includes('/twitter/user/')).every((f) => f.url.startsWith('http://127.0.0.1:1200/'))).toBe(true)
     expect(new Set(feeds.map((f) => f.segment))).toEqual(new Set(SEGMENTS))
   })

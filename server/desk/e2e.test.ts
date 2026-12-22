@@ -91,6 +91,33 @@ describe('Big picture in a real browser', () => {
     await page.close()
   }, 60_000)
 
+  // Source: the request to cover cybersecurity in the Big picture summary with players and impacts like the other segments.
+  // The recorded model run filed hacking groups as people or companies until the hackers kind existed.
+  it('opens Cybersecurity and shows a story card with the hackers among its players, worker and wealthy columns and its security sources', async () => {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
+    await page.goto(`${baseUrl}/#/big-picture`)
+
+    await page.getByRole('button', { name: 'Cybersecurity', exact: true }).click()
+    await page.getByText(/^AI-powered cyberattacks are hitting critical US infrastructure/).waitFor()
+    await page.getByRole('button', { name: /US Unseals ShinyHunters Indictment/ }).click()
+
+    const card = page.getByRole('article', { name: 'US Unseals ShinyHunters Indictment Covering 60+ Companies and Murder-for-Hire Plot' })
+    const hackers = card.locator('.bp-players > div', { has: page.getByText('Hackers', { exact: true }) })
+    await hackers.waitFor()
+    expect(await hackers.locator('li').allInnerTexts()).toEqual([expect.stringMatching(/^ShinyHunters\b/)])
+    expect(await card.locator('.bp-players > div', { has: page.getByText('Government', { exact: true }) }).locator('li', { hasText: 'US Department of Justice' }).count()).toBe(1)
+    expect(await card.getByRole('heading', { name: 'Common worker' }).count()).toBe(1)
+    expect(await card.getByRole('heading', { name: 'Wealthy and investors' }).count()).toBe(1)
+    expect(await Promise.all((await card.locator('.bp-sources a').all()).map((link) => link.getAttribute('href')))).toEqual([
+      'https://www.securityweek.com/us-charges-two-suspected-shinyhunters-hackers-held-in-france/',
+      'https://www.bleepingcomputer.com/news/security/us-charges-shinyhunters-members-over-breachforums-operation/',
+      'https://thehackernews.com/2026/12/us-unseals-shinyhunters-indictment-over.html',
+      'https://krebsonsecurity.com/2026/12/alleged-shinyhunters-members-indicted-as-murder-for-hire-details-emerge/',
+      'https://thehackernews.com/2026/12/shinyhunters-suspect-accused-of.html',
+    ])
+    await page.close()
+  }, 60_000)
+
   it('shows Settings with the voice samples, login switches and every feed with its status', async () => {
     const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } })
     await page.goto(`${baseUrl}/#/big-picture`)
@@ -98,7 +125,7 @@ describe('Big picture in a real browser', () => {
     await page.getByRole('heading', { name: 'Your voice' }).waitFor()
     await page.getByRole('checkbox', { name: /Digests at 6 AM, noon and 6 PM/ }).click()
     await page.getByText('Digests will run at 6 AM, noon and 6 PM.').waitFor()
-    expect(await page.getByRole('heading', { name: /^Feeds \(40\)/ }).count()).toBe(1)
+    expect(await page.getByRole('heading', { name: /^Feeds \(47\)/ }).count()).toBe(1)
     await page.close()
   }, 60_000)
 

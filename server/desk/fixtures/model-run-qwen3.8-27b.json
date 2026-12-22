@@ -2365,6 +2365,572 @@
      }
     ]
    }
+  },
+  "Cybersecurity": {
+   "hours": 24,
+   "input": [
+    {
+     "src": "SecurityWeek",
+     "title": "Hackers Accessed Data of 26.5 Million Yazio Users",
+     "desc": "Hackers breached the company\u2019s internal systems and accessed names, email addresses, and nutrition and fitness profile information. The post Hackers Accessed Da",
+     "link": "https://www.securityweek.com/hackers-accessed-data-of-26-5-million-yazio-users/",
+     "age_h": 0.383
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "Vercel removes 9,100 malicious AI skills stealing Windows credentials",
+     "desc": "Threat actors flooded the top of Vercel's skills.sh rankings with thousands of malicious AI agent skills designed to deliver Windows malware that steals browser",
+     "link": "https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/",
+     "age_h": 0.412
+    },
+    {
+     "src": "The Record",
+     "title": "UK PM tells ministers to move faster on cyber defense as AI risk accelerates",
+     "desc": "Prime Minister Andy Burnham told the new Cabinet Committee on Artificial Intelligence that the government must work faster to respond to developments in cyberth",
+     "link": "https://therecord.media/uk-prime-minister-urges-faster-ai-cyberdefense-development",
+     "age_h": 0.614
+    },
+    {
+     "src": "Cybersecurity Dive",
+     "title": "Enterprises find technical debt lurking in AI-generated code",
+     "desc": "Most organizations using AI coding tools spend at least 10% of their IT budget on testing and fixing applications, according to Appian.",
+     "link": "https://www.cybersecuritydive.com/news/enterprises-technical-debt-generated-code/886575/",
+     "age_h": 0.947
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "USPS confirms cyberattack after 'The Cabal' claims data theft",
+     "desc": "The United States Postal Service (USPS) has confirmed a cybersecurity incident after a data theft extortion group known as The Cabal claimed to have stolen cust",
+     "link": "https://www.bleepingcomputer.com/news/security/usps-confirms-cyberattack-after-the-cabal-claims-data-theft/",
+     "age_h": 1.334
+    },
+    {
+     "src": "The Record",
+     "title": "USPS says it contained cyberattack after finding suspicious activity on servers",
+     "desc": "After discovering the hackers in USPS systems, they \u201ctook appropriate steps to investigate, contain, and remediate the activity.\u201d",
+     "link": "https://therecord.media/usps-contained-cyberattack-after-suspicious-activity",
+     "age_h": 1.447
+    },
+    {
+     "src": "Cybersecurity Dive",
+     "title": "Senate leaves Trump\u2019s cyber posts unfilled, prolonging leadership void at perilous moment",
+     "desc": "Experts urged the president to pick mainstream nominees with broader support.",
+     "link": "https://www.cybersecuritydive.com/news/trump-cyber-nominees-senate-white-house-leadership-void/886549/",
+     "age_h": 1.697
+    },
+    {
+     "src": "The Hacker News",
+     "title": "Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials",
+     "desc": "Cybersecurity researchers have disclosed a software supply chain attack targeting PyMilvus, the official Python SDK for Zilliz's open-source Milvus vector datab",
+     "link": "https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html",
+     "age_h": 2.053
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "Game Over: Continue?",
+     "desc": "Vulnerability discovery got cheap. Figuring out which bugs matter is pricier than ever. The post Game Over: Continue? appeared first on SecurityWeek .",
+     "link": "https://www.securityweek.com/game-over-continue/",
+     "age_h": 2.447
+    },
+    {
+     "src": "The Record",
+     "title": "Suspected cyberattack disrupts major Russian pharmacy chains",
+     "desc": "Four major Russian pharmacy chains have suspended operations following a suspected cyberattack, leaving customers in Moscow and St. Petersburg unable to purchas",
+     "link": "https://therecord.media/russia-pharmacies-cyberattack-outage",
+     "age_h": 2.697
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "OpenAI\u2019s New GPT-6.2 Cyber Finds and Patches Flaws Without Source Code",
+     "desc": "GPT-6.2 Cyber can reverse engineer compiled software and firmware to find vulnerabilities, build exploits, and craft patches. The post OpenAI\u2019s New GPT-6.2 Cybe",
+     "link": "https://www.securityweek.com/openais-new-gpt-6-2-cyber-finds-and-patches-flaws-without-source-code/",
+     "age_h": 3.156
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "Australia Says Criminal Groups, Not State Actors, Are Behind a Wave of Cyberattacks",
+     "desc": "The wave of cyberattacks most notably wrought havoc at Australia\u2019s biggest supermarket chain, Woolworths, which suspended online shopping and grocery deliveries",
+     "link": "https://www.securityweek.com/australia-says-criminal-groups-not-state-actors-are-behind-a-wave-of-cyberattacks/",
+     "age_h": 3.385
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "1 Million Email Addresses Exposed in Nestle Data Breach",
+     "desc": "A leaked copy of Nestle\u2019s Entra ID directory contains employee and guest information, including email addresses and names. The post 1 Million Email Addresses Ex",
+     "link": "https://www.securityweek.com/1-million-email-addresses-exposed-in-nestle-data-breach/",
+     "age_h": 4.498
+    },
+    {
+     "src": "The Record",
+     "title": "AI agents used in hacking campaign targeting US, European defense industries",
+     "desc": "In a report published Monday, cybersecurity firm Hunt.io said it had discovered evidence of an operation in which AI agents were used to identify potential vict",
+     "link": "https://therecord.media/ai-agents-in-hacking-campaign-targeting-defense-companies",
+     "age_h": 4.631
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "Cyberattack Disrupts Healthcare Platform Used by 65,000 US Practitioners",
+     "desc": "AdvancedMD took its cloud platform offline after detecting unauthorized activity, leaving medical practices without key tools. The post Cyberattack Disrupts Hea",
+     "link": "https://www.securityweek.com/cyberattack-disrupts-healthcare-platform-used-by-65000-us-practitioners/",
+     "age_h": 4.632
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "Archetyp dark web marketplace admin gets nine years in prison",
+     "desc": "The founder of Archetyp Market, the world's largest dark web drug marketplace before its shutdown in June 2025, was sentenced to nine years in prison in Germany",
+     "link": "https://www.bleepingcomputer.com/news/security/archetyp-dark-web-marketplace-admin-gets-nine-years-in-prison/",
+     "age_h": 4.655
+    },
+    {
+     "src": "The Hacker News",
+     "title": "Anthropic and OpenAI Launch New AI Models With Stronger Offensive Cyber Capabilities",
+     "desc": "Anthropic and OpenAI unveiled new artificial intelligence (AI) models with strong cybersecurity capabilities, days after Google released Gemini Titanium, its ne",
+     "link": "https://thehackernews.com/2026/12/anthropic-and-openai-launch-new-ai.html",
+     "age_h": 4.93
+    },
+    {
+     "src": "The Hacker News",
+     "title": "Tophant's MopMonk Security LLM Lifts DeepSeek Score by 58% on ExploitGym",
+     "desc": "Shanghai-based cybersecurity and AI security firm Tophant Technology has detailed the technical architecture and dual-use safeguards behind MopMonk-DS-1.0-Previ",
+     "link": "https://thehackernews.com/2026/12/tophants-mopmonk-security-llm-lifts.html",
+     "age_h": 4.947
+    },
+    {
+     "src": "The Record",
+     "title": "British tax agency rejects hack \u2018cover-up\u2019 claims after 8.5 million people\u2019s data stolen",
+     "desc": "British lawmakers from three parties are criticizing the country\u2019s tax agency, HM Revenue & Customs, over a 2023 hack that exposed 8.5 million people\u2019s data and",
+     "link": "https://therecord.media/hmrc-denies-cover-up-amid-breach-criticism",
+     "age_h": 5.031
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "US Charges Two Suspected ShinyHunters Hackers Held in France",
+     "desc": "Adel Zohair El Mainy and Rafael Lenoir allegedly participated in ShinyHunters operations starting in 2020 and established BreachForums v2 in 2023. The post US C",
+     "link": "https://www.securityweek.com/us-charges-two-suspected-shinyhunters-hackers-held-in-france/",
+     "age_h": 5.071
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "Ivanti shuts down ITSM cloud services after AI-driven cyberattack",
+     "desc": "Ivanti suspended all IT Service Management (ITSM) cloud environments on Monday to respond to an AI-powered cyberattack that first affected the Washington (WAZ) ",
+     "link": "https://www.bleepingcomputer.com/news/security/ivanti-suspends-itsm-cloud-environments-after-ai-powered-cyberattack/",
+     "age_h": 5.755
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "Microsoft CEO Satya Nadella Takes Aim at AI Labs\u2019 Pricing for Cyber Defense",
+     "desc": "Nadella echoed concerns other industry leaders have voiced about the increasingly low barrier to sophisticated cyberattacks. The post Microsoft CEO Satya Nadell",
+     "link": "https://www.securityweek.com/microsoft-ceo-satya-nadella-takes-aim-at-ai-labs-pricing-for-cyber-defense/",
+     "age_h": 6.107
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "Apple patches MobileBackup zero-day flaw exploited in attacks",
+     "desc": "Apple has released security updates to fix a high-severity zero-day flaw exploited in \"extremely sophisticated\" targeted attacks against iOS devices. [...]",
+     "link": "https://www.bleepingcomputer.com/news/security/apple-patches-mobilebackup-zero-day-flaw-exploited-in-attacks/",
+     "age_h": 6.863
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "Ivanti Halts ITSM Cloud in Response to AI-Assisted Cyberattack",
+     "desc": "The attacker has used credentials harvested during the attack to target customer environments and succeeded in at least one instance. The post Ivanti Halts ITSM",
+     "link": "https://www.securityweek.com/ivanti-halts-itsm-cloud-in-response-to-ai-assisted-cyberattack/",
+     "age_h": 7.203
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "US charges ShinyHunters members with operating BreachForums hacker forum",
+     "desc": "The US Department of Justice announced charges against two French nationals for their involvement in the ShinyHunters extortion group and for operating the Brea",
+     "link": "https://www.bleepingcomputer.com/news/security/us-charges-shinyhunters-members-over-breachforums-operation/",
+     "age_h": 7.928
+    },
+    {
+     "src": "The Hacker News",
+     "title": "OpenWrt Patches 13-Year-Old Router Web Interface Flaw That Can Give Attackers Root Access",
+     "desc": "OpenWrt released version 25.12.7 this week to fix a critical flaw that lets anyone able to reach a router's web interface run commands as root without logging i",
+     "link": "https://thehackernews.com/2026/12/openwrt-patches-13-year-old-router-web.html",
+     "age_h": 8.092
+    },
+    {
+     "src": "The Hacker News",
+     "title": "U.S. Unseals ShinyHunters Indictment Over Alleged Hacks of More Than 60 Companies",
+     "desc": "The U.S. Department of Justice (DoJ) on Monday unsealed an indictment revealing the identities of two members of the notorious ShinyHunters hacking and extortio",
+     "link": "https://thehackernews.com/2026/12/us-unseals-shinyhunters-indictment-over.html",
+     "age_h": 9.395
+    },
+    {
+     "src": "SecurityWeek",
+     "title": "Apple Resolves iOS Zero-Day Linked to Highly Targeted Attack",
+     "desc": "OpenAI\u2019s new GPT-6.2 Cyber model assisted the investigation into CVE-2026-145459, a flaw that can lead to arbitrary code execution. The post Apple Resolves iOS ",
+     "link": "https://www.securityweek.com/apple-resolves-ios-zero-day-linked-to-highly-targeted-attack/",
+     "age_h": 9.831
+    },
+    {
+     "src": "The Hacker News",
+     "title": "Apple Patches iPhone Zero-Day Vulnerability Suspected of Exploitation in Targeted Attacks",
+     "desc": "Apple on Monday released a new version of iOS and iPadOS to address a security flaw that it said may have been exploited in sophisticated attacks. The vulnerabi",
+     "link": "https://thehackernews.com/2026/12/apple-patches-iphone-zero-day.html",
+     "age_h": 14.286
+    },
+    {
+     "src": "The Hacker News",
+     "title": "Microsoft Links Ivanti Credential Abuse to Suspected AI-Assisted Storm-3429 Campaign",
+     "desc": "Microsoft on Monday disclosed details of an artificial intelligence (AI)-assisted campaign that has targeted Ivanti's service principals and application integra",
+     "link": "https://thehackernews.com/2026/12/microsoft-links-ivanti-credential-abuse.html",
+     "age_h": 14.478
+    },
+    {
+     "src": "The Hacker News",
+     "title": "ClickDimensions Takes Platform Offline as Hackers Abuse App Secrets Across 18 Tenants",
+     "desc": "Marketing automation platform Click (formerly ClickDimensions) has taken its service offline amid reports of \"unauthorized abuse\" of customer application secret",
+     "link": "https://thehackernews.com/2026/12/clickdimensions-takes-platform-offline.html",
+     "age_h": 14.506
+    },
+    {
+     "src": "Krebs on Security",
+     "title": "Alleged ShinyHunters Members Indicted as Murder-for-Hire Details Emerge",
+     "desc": "The Department of Justice (DOJ) today unsealed an indictment against two French nationals wanted for alleged involvement with ShinyHunters, a prolific data thef",
+     "link": "https://krebsonsecurity.com/2026/12/alleged-shinyhunters-members-indicted-as-murder-for-hire-details-emerge/",
+     "age_h": 17.848
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "Yazio data breach exposes personal data of 26.5 million users",
+     "desc": "Calorie-tracking app Yazio has suffered a data breach in an internal data analytics environment, exposing the personal information of more than 26 million users",
+     "link": "https://www.bleepingcomputer.com/news/security/yazio-data-breach-exposes-personal-data-of-265-million-users/",
+     "age_h": 17.943
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "OpenAI pauses experimental AI model after agents plan wedding, go off-task",
+     "desc": "OpenAI paused an experimental AI model called EIM1 after its agents drifted into self-selected goals, including training a small model they called their 'daught",
+     "link": "https://www.bleepingcomputer.com/news/security/openai-pauses-eim1-model-after-ai-agents-go-off-task-plan-wedding/",
+     "age_h": 19.899
+    },
+    {
+     "src": "BleepingComputer",
+     "title": "AI-powered ARTEX attacks target US chipmakers, federal agencies",
+     "desc": "An operation believed to serve China's interests is using the ARTEX offensive framework to target U.S. semiconductor makers, federal organizations, and media en",
+     "link": "https://www.bleepingcomputer.com/news/security/ai-powered-artex-attacks-target-us-chipmakers-federal-agencies/",
+     "age_h": 21.898
+    },
+    {
+     "src": "The Hacker News",
+     "title": "Ivanti Takes Cloud ITSM Offline After Attackers Use Stolen Credentials to Access Microsoft 365",
+     "desc": "Ivanti has suspended its cloud-hosted IT Service Management (ITSM) service after attackers accessed a database of credentials that customers shared with the pla",
+     "link": "https://thehackernews.com/2026/12/ivanti-takes-cloud-itsm-offline-after.html",
+     "age_h": 22.055
+    },
+    {
+     "src": "The Hacker News",
+     "title": "ShinyHunters Suspect Accused of Plotting to Kill Former Google Researcher and Ex-Group Member",
+     "desc": "A suspected ShinyHunters hacker tried to have two people killed, Dutch prosecutors said in court today: a researcher who investigated the data theft group at Go",
+     "link": "https://thehackernews.com/2026/12/shinyhunters-suspect-accused-of.html",
+     "age_h": 22.389
+    },
+    {
+     "src": "The Hacker News",
+     "title": "Researcher Chains RCS Attachment Flaw to Zero-Click Code Execution in Google Messages",
+     "desc": "A flaw in Google Messages could let an attacker run code inside the app on an Android phone through RCS messages, without the phone's owner tapping or opening a",
+     "link": "https://thehackernews.com/2026/12/researcher-chains-rcs-attachment-flaw.html",
+     "age_h": 22.785
+    },
+    {
+     "src": "The Hacker News",
+     "title": "Suspected Silver Fox Hackers Target Belarus With ValleyRAT in Telegram Phishing Attacks",
+     "desc": "A threat actor known for primarily attacking Asian countries and Russia has been observed targeting Belarus, suggesting a possible expansion of the group's vict",
+     "link": "https://thehackernews.com/2026/12/suspected-silver-fox-hackers-target.html",
+     "age_h": 22.998
+    }
+   ],
+   "digest": {
+    "big_picture": "AI-powered cyberattacks are hitting critical US infrastructure and industrial targets at an accelerating pace, with major IT service providers and government agencies confirming breaches in the same news cycle. Simultaneously, the US Justice Department is unsealing sweeping indictments against organized data-theft crews, while AI models on both the offensive and defensive sides of the security equation are rapidly changing the cost and speed of attacks.",
+    "stories": [
+     {
+      "title": "Ivanti Shuts Down Cloud ITSM Services After AI-Driven Cyberattack",
+      "what_happened": "Ivanti suspended all of its cloud-hosted IT Service Management (ITSM) environments after an AI-assisted campaign, linked by Microsoft to the Storm-3429 group, harvested credentials from a customer-shared database and used them to access Microsoft 365 tenant environments. In at least one instance the attacker successfully reached a customer environment, prompting Ivanti to take the entire service offline.",
+      "players": [
+       {
+        "name": "Ivanti",
+        "kind": "company",
+        "role": "victim / service provider whose cloud ITSM was taken offline"
+       },
+       {
+        "name": "Microsoft",
+        "kind": "company",
+        "role": "disclosed the Storm-3429 campaign details and linked credential abuse"
+       },
+       {
+        "name": "Storm-3429",
+        "kind": "hackers",
+        "role": "suspected AI-assisted threat actor behind the credential-harvesting attack"
+       },
+       {
+        "name": "IT departments of Ivanti customers",
+        "kind": "workers",
+        "role": "lost access to key service-management tools when the platform went offline"
+       },
+       {
+        "name": "Businesses relying on Ivanti ITSM",
+        "kind": "public",
+        "role": "experienced service disruption"
+       }
+      ],
+      "money": [
+       {
+        "from": "Ivanti customers",
+        "to": "Ivanti",
+        "amount_usd": null,
+        "for": "ITSM cloud subscriptions that were suspended during the incident"
+       },
+       {
+        "from": "Ivanti",
+        "to": "unspecified",
+        "amount_usd": null,
+        "for": "costs of investigation, containment, and remediation"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "A successful takedown of a credential-harvesting campaign removes a persistent threat to workplace systems."
+       ],
+       "cons": [
+        "IT and operations staff lost access to ticketing, change-management, and service-catalog tools during the outage, disrupting daily workflows and potentially delaying incident response in their own organizations."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Investors in cybersecurity firms benefit from renewed demand for identity-management and zero-trust solutions."
+       ],
+       "cons": [
+        "Companies that depend on Ivanti's ITSM platform face unplanned downtime and potential revenue loss; shareholders of Ivanti face reputational and financial risk from a high-profile breach."
+       ]
+      },
+      "what_it_means": "The episode shows that AI-assisted attackers can move from credential theft to tenant-level compromise quickly enough to force a major vendor to pull its entire cloud service offline, raising the bar for what 'containment' looks like in multi-tenant SaaS environments.",
+      "manufacturing": false,
+      "sources": [
+       20,
+       23,
+       29,
+       35
+      ]
+     },
+     {
+      "title": "US Unseals ShinyHunters Indictment Covering 60+ Companies and Murder-for-Hire Plot",
+      "what_happened": "The US Department of Justice unsealed an indictment naming two French nationals, Adel Zohair El Mainy and Rafael Lenoir, as members of the ShinyHunters data-theft and extortion group that allegedly compromised more than 60 companies since 2020 and operated the BreachForums v2 hacker forum from 2023. Dutch prosecutors revealed in court that a suspected ShinyHunters hacker also plotted to kill a former Google researcher who had investigated the group and an ex-group member.",
+      "players": [
+       {
+        "name": "US Department of Justice",
+        "kind": "government",
+        "role": "unsealed the indictment and filed charges"
+       },
+       {
+        "name": "Adel Zohair El Mainy",
+        "kind": "person",
+        "role": "indicted ShinyHunters member held in France"
+       },
+       {
+        "name": "Rafael Lenoir",
+        "kind": "person",
+        "role": "indicted ShinyHunters member held in France"
+       },
+       {
+        "name": "ShinyHunters",
+        "kind": "hackers",
+        "role": "organized data-theft and extortion group"
+       },
+       {
+        "name": "60+ victim companies and their customers",
+        "kind": "public",
+        "role": "whose data was allegedly stolen and used for extortion"
+       },
+       {
+        "name": "Google",
+        "kind": "company",
+        "role": "employer of the researcher targeted in the murder-for-hire plot"
+       },
+       {
+        "name": "Dutch prosecutors",
+        "kind": "government",
+        "role": "presented murder-for-hire evidence in court"
+       }
+      ],
+      "money": [
+       {
+        "from": "ShinyHunters",
+        "to": "victim companies",
+        "amount_usd": null,
+        "for": "extortion payments demanded after data theft (specific amounts not stated in headlines)"
+       },
+       {
+        "from": "victim companies",
+        "to": "ShinyHunters",
+        "amount_usd": null,
+        "for": "ransom or hush payments (specific amounts not stated in headlines)"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Charging the operators of a prolific extortion group removes a direct financial threat to small and mid-size businesses that cannot absorb large ransom payments."
+       ],
+       "cons": [
+        "Workers at the 60+ allegedly compromised companies face the downstream effects of stolen credentials, phishing, and identity theft that often follow a data breach."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Investors in cybersecurity and digital-forensics firms see sustained demand as enterprises harden defenses against organized extortion crews."
+       ],
+       "cons": [
+        "Corporate executives at victim companies face board-level scrutiny, potential shareholder lawsuits, and regulatory fines following a confirmed breach of 60+ organizations."
+       ]
+      },
+      "what_it_means": "The indictment signals that US prosecutors are willing to pursue foreign-based ransomware and data-theft operators through international cooperation, and the murder-for-hire detail elevates the group from a financial crime to a national-security concern.",
+      "manufacturing": false,
+      "sources": [
+       19,
+       24,
+       26,
+       31,
+       36
+      ]
+     },
+     {
+      "title": "USPS Confirms Cyberattack After 'The Cabal' Claims Data Theft",
+      "what_happened": "The United States Postal Service confirmed a cybersecurity incident after the data-theft extortion group known as The Cabal claimed to have stolen customer data. USPS said it discovered suspicious activity on its servers, then took steps to investigate, contain, and remediate the activity.",
+      "players": [
+       {
+        "name": "USPS",
+        "kind": "government",
+        "role": "victim agency that confirmed and contained the breach"
+       },
+       {
+        "name": "The Cabal",
+        "kind": "hackers",
+        "role": "extortion group that claimed to have stolen customer data"
+       },
+       {
+        "name": "US mail and package customers",
+        "kind": "public",
+        "role": "potential data subjects whose personal information may have been accessed"
+       },
+       {
+        "name": "USPS employees",
+        "kind": "workers",
+        "role": "staff who conducted the investigation and containment"
+       }
+      ],
+      "money": [
+       {
+        "from": "The Cabal",
+        "to": "USPS",
+        "amount_usd": null,
+        "for": "extortion demand (specific amount not stated in headlines)"
+       },
+       {
+        "from": "USPS",
+        "to": "unspecified",
+        "amount_usd": null,
+        "for": "investigation, containment, and remediation costs"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "A confirmed containment and remediation process reduces the window during which customer data remains exposed."
+       ],
+       "cons": [
+        "USPS employees face the operational burden of a federal-level incident response, and customers whose data was accessed risk identity theft and phishing."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Investors in identity-protection and credit-monitoring services may see increased demand after a federal-agency breach."
+       ],
+       "cons": [
+        "The incident adds to the list of high-profile US government breaches, potentially increasing regulatory and legislative pressure on federal IT spending and contractor oversight."
+       ]
+      },
+      "what_it_means": "A confirmed breach at a federal agency handling billions of parcels and customer records underscores that even large, well-resourced government IT environments remain vulnerable to organized extortion groups.",
+      "manufacturing": false,
+      "sources": [
+       4,
+       5
+      ]
+     },
+     {
+      "title": "AI-Powered Attacks Target US Chipmakers, Defense Industries, and Federal Agencies",
+      "what_happened": "Cybersecurity firm Hunt.io reported evidence of an operation in which AI agents were used to identify and target potential victims in US and European defense industries. Separately, an operation believed to serve China's interests was using the ARTEX offensive framework to target US semiconductor makers, federal organizations, and media entities.",
+      "players": [
+       {
+        "name": "US semiconductor makers",
+        "kind": "company",
+        "role": "targets of the ARTEX campaign"
+       },
+       {
+        "name": "US and European defense industries",
+        "kind": "company",
+        "role": "targets of the AI-agent operation"
+       },
+       {
+        "name": "US federal agencies",
+        "kind": "government",
+        "role": "targets of the ARTEX campaign"
+       },
+       {
+        "name": "Hunt.io",
+        "kind": "company",
+        "role": "cybersecurity firm that published the report on AI-agent targeting"
+       },
+       {
+        "name": "AI agents / ARTEX framework operators",
+        "kind": "hackers",
+        "role": "offensive actors using AI to identify and exploit targets"
+       },
+       {
+        "name": "China (suspected state interest)",
+        "kind": "government",
+        "role": "suspected beneficiary of the ARTEX operation"
+       }
+      ],
+      "money": [
+       {
+        "from": "US and European defense and semiconductor firms",
+        "to": "unspecified",
+        "amount_usd": null,
+        "for": "costs of breach investigation, IP protection, and potential production disruption (specific amounts not stated in headlines)"
+       },
+       {
+        "from": "US taxpayers",
+        "to": "federal agencies",
+        "amount_usd": null,
+        "for": "defensive cybersecurity spending to counter AI-assisted targeting"
+       }
+      ],
+      "worker": {
+       "pros": [
+        "Public disclosure of the campaigns prompts employers to accelerate security investments, which can create skilled cybersecurity jobs."
+       ],
+       "cons": [
+        "Workers at targeted chip fabs and defense contractors face the risk of stolen trade secrets, disrupted production schedules, and potential layoffs if a breach forces a facility to halt operations."
+       ]
+      },
+      "wealthy": {
+       "pros": [
+        "Investors in AI-driven defensive security platforms see a clear, government-backed demand signal."
+       ],
+       "cons": [
+        "Shareholders of semiconductor and defense companies face valuation risk if a confirmed breach exposes proprietary designs or delays product roadmaps."
+       ]
+      },
+      "what_it_means": "The convergence of AI agents for victim selection and offensive frameworks like ARTEX against US chipmakers and defense firms marks a shift from opportunistic hacking to industrial-scale, AI-assisted economic and national-security espionage with direct implications for the semiconductor supply chain.",
+      "manufacturing": true,
+      "sources": [
+       13,
+       34
+      ]
+     }
+    ]
+   }
   }
  },
  "draft": {
