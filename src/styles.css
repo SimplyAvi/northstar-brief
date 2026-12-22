@@ -91,3 +91,24 @@ textarea:focus { outline: 0; border-color: #d8ff69; }
 .bp-add-feed { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .bp-add-feed input, .bp-add-feed select { border: 1px solid rgba(255,255,255,.12); color: #f3f2ec; background: #171b27; border-radius: 8px; min-height: 38px; padding: 0 10px; flex: 1 1 160px; }
 @media (max-width: 900px) { .bp-body { grid-template-columns: 1fr; } .bp-list { position: static; } .bp-columns { grid-template-columns: 1fr; } .bp-top { flex-direction: column; align-items: flex-start; } }
+
+.bp-call { font-size: 13px; line-height: 1.5; margin: 6px 0 0 !important; padding-left: 10px; border-left: 3px solid #868c9a; }
+.bp-call b { color: #f2f1ea; margin-right: 6px; }
+.bp-call-gains { border-left-color: #bbf75c; }
+.bp-call-pays { border-left-color: #ffad8b; }
+.bp-call-mixed { border-left-color: #ffd29a; }
+.bp-headlines { margin: 0 0 20px; padding: 16px 18px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(255,255,255,.02); }
+.bp-headlines h3 { font: 600 16px Georgia, serif; margin: 0 0 8px; }
+.bp-headlines h3 small { color: #7e8594; font: 10px 'DM Mono', monospace; margin-left: 8px; }
+.bp-headlines ul, .bp-links { list-style: none; margin: 0; padding: 0; }
+.bp-headlines li { padding: 5px 0; font-size: 13px; }
+.bp-headlines a { color: #cbe4ff; text-decoration: none; }
+.bp-headlines li small { margin-left: 8px; color: #7e8594; font-size: 11px; }
+.bp-connections { display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.bp-connections svg { width: 100%; height: auto; border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: rgba(255,255,255,.02); }
+.bp-links li { padding: 9px 0; border-top: 1px solid rgba(255,255,255,.07); font-size: 13px; display: grid; gap: 3px; }
+.bp-links span { color: #aeb4c0; }
+a.chip { text-decoration: none; }
+.bp-link-stories { margin-top: 4px; }
+.bp-links .bp-link-stories li { border-top: 0; padding: 4px 0 4px 10px; border-left: 2px solid rgba(215,255,105,.25); }
+.bp-link-stories small { color: #7e8594; font-size: 11px; line-height: 1.4; }

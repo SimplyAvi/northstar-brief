@@ -1,4 +1,17 @@
-export const SEGMENT_TABS = ['News', 'Business and markets', 'AI and tech', 'Government policy', 'Jobs and economy', 'Startups', 'Manufacturing', 'Cybersecurity'] as const
+/** One page per NetNewsWire folder; the page address is the topic, so each topic keeps its own content when you move between them. */
+export const TOPICS = [
+  { slug: 'world', segment: 'News', label: 'World' },
+  { slug: 'business', segment: 'Business and markets', label: 'Business and markets' },
+  { slug: 'ai-and-tech', segment: 'AI and tech', label: 'AI and tech' },
+  { slug: 'government', segment: 'Government policy', label: 'Government policy' },
+  { slug: 'jobs', segment: 'Jobs and economy', label: 'Jobs and economy' },
+  { slug: 'startups', segment: 'Startups', label: 'Startups' },
+  { slug: 'manufacturing', segment: 'Manufacturing', label: 'Manufacturing' },
+  { slug: 'cybersecurity', segment: 'Cybersecurity', label: 'Cybersecurity' },
+] as const
+export const SEGMENT_TABS = TOPICS.map((t) => t.segment)
+export const topicLabel = (segment: string) => TOPICS.find((t) => t.segment === segment)?.label ?? segment
+export const BIG_PICTURE_BASE = '#/big-picture'
 export const RECAP_TABS = ['Tech', 'Finance', 'Manufacturing'] as const
 export const PLAYER_KIND_LABELS: Record<string, string> = { company: 'Companies', government: 'Government', person: 'People', investor: 'Investors', workers: 'Workers', public: 'The public', hackers: 'Hackers' }
 export const STANCES = ['agree', 'skeptical', 'explain'] as const
@@ -12,10 +25,15 @@ export interface DeskStory {
   worker: { pros: string[]; cons: string[] }
   wealthy: { pros: string[]; cons: string[] }
   what_it_means: string
+  worker_call?: DeskCall
+  wealthy_call?: DeskCall
   links: Array<{ title: string; source: string; link: string }>
   digestId?: number
   segment?: string
 }
+export interface DeskCall { verdict: 'gains' | 'pays' | 'mixed' | 'neutral'; reason: string }
+export interface DeskHeadline { title: string; source: string; link: string; publishedAt: number }
+export interface DeskConnection { a: string; b: string; shared: Array<{ name: string; kind: string; a: string[]; b: string[] }> }
 export interface DeskDigest { id: number; segment: string; generatedAt: number; model: string; bigPicture: string; stories: DeskStory[] }
 export interface DeskRecap { name: string; stories: Array<DeskStory & { digestId: number; segment: string }> }
 export interface DeskDraft { id: number; digestId: number; storyIndex: number; storyTitle: string; stance: string; take: string; xText: string; linkedinText: string; warnings: string[]; status: string }

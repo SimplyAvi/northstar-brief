@@ -6,6 +6,9 @@ import type { DeskStore, Headline } from './store.ts'
 export const PLAYER_KINDS = ['company', 'government', 'person', 'investor', 'workers', 'public', 'hackers'] as const
 export type PlayerKind = (typeof PLAYER_KINDS)[number]
 
+export const CALL_VERDICTS = ['gains', 'pays', 'mixed', 'neutral'] as const
+export interface Call { verdict: (typeof CALL_VERDICTS)[number]; reason: string }
+
 export interface Story {
   title: string
   what_happened: string
@@ -14,6 +17,9 @@ export interface Story {
   worker: { pros: string[]; cons: string[] }
   wealthy: { pros: string[]; cons: string[] }
   what_it_means: string
+  /** Who gains and who pays, one verdict with a reason per group; digests stored before these existed lack them. */
+  worker_call?: Call
+  wealthy_call?: Call
   /** The model's tag for stories about factories, production or supply chains, whatever the segment; the Manufacturing recap selects on it. */
   manufacturing: boolean
   sources: number[]
@@ -30,6 +36,7 @@ export const MAX_HEADLINES = 40
 export const MAX_STORIES = 4
 
 const strings = { type: 'array', items: { type: 'string' } }
+const call = { type: 'object', additionalProperties: false, required: ['verdict', 'reason'], properties: { verdict: { type: 'string', enum: [...CALL_VERDICTS] }, reason: { type: 'string' } } }
 const prosCons = { type: 'object', additionalProperties: false, required: ['pros', 'cons'], properties: { pros: strings, cons: strings } }
 export const digestSchema = {
   type: 'object',
@@ -43,7 +50,7 @@ export const digestSchema = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['title', 'what_happened', 'players', 'money', 'worker', 'wealthy', 'what_it_means', 'manufacturing', 'sources'],
+        required: ['title', 'what_happened', 'players', 'money', 'worker', 'wealthy', 'what_it_means', 'worker_call', 'wealthy_call', 'manufacturing', 'sources'],
         properties: {
           title: { type: 'string' },
           what_happened: { type: 'string' },
@@ -52,6 +59,8 @@ export const digestSchema = {
           worker: prosCons,
           wealthy: prosCons,
           what_it_means: { type: 'string' },
+          worker_call: call,
+          wealthy_call: call,
           manufacturing: { type: 'boolean' },
           sources: { type: 'array', items: { type: 'integer' } },
         },
@@ -64,7 +73,7 @@ export function buildDigestMessages(segment: Segment, headlines: Headline[]): Ch
   const list = headlines.map((h) => `[${h.index}] (${h.source}) ${h.title}${h.snippet && h.snippet !== h.title ? ` - ${h.snippet.slice(0, 160)}` : ''}`).join('\n')
   return [
     { role: 'system', content: 'You are a careful news analyst writing for an American reader. Use only facts that appear in the numbered headlines. Never invent figures, companies or consequences. Cite headline numbers in "sources". Put a dollar amount in amount_usd only when a cited headline states it, otherwise null. Pros and cons are your analysis of who gains and who pays: write plain sentences, and leave a list empty rather than writing "none stated". Answer with JSON only.' },
-    { role: 'user', content: `Segment: ${segment}\nSummarize the big picture in two sentences, then up to ${MAX_STORIES} stories. For each story: what happened, the players by kind (${PLAYER_KINDS.join(', ')}), the money flows, the pros and cons for a common US worker and for wealthy people and investors, what it means, whether it concerns manufacturing (factories, production, supply chains or industrial policy) as the manufacturing flag, and the headline numbers used.\n\nHeadlines:\n${list}` },
+    { role: 'user', content: `Segment: ${segment}\nSummarize the big picture in two sentences, then up to ${MAX_STORIES} stories. Each story is one event: never bundle unrelated events into one story. For each story: what happened, the players by kind (${PLAYER_KINDS.join(', ')}), the money flows, the pros and cons for a common US worker and for wealthy people and investors, what it means, a worker_call and a wealthy_call (gains, pays, mixed or neutral, each with a one-sentence reason), whether it concerns manufacturing (factories, production, supply chains or industrial policy) as the manufacturing flag, and the headline numbers used.\n\nHeadlines:\n${list}` },
   ]
 }
 
@@ -95,6 +104,11 @@ const EMPTY_PRO_CON = /^\s*(none|n\/a|nothing|no\b.*\b(stated|mentioned|provided
 const cleanList = (list: unknown): string[] =>
   Array.isArray(list) ? list.filter((s): s is string => typeof s === 'string' && s.trim().length > 3 && !EMPTY_PRO_CON.test(s)).map((s) => s.trim()) : []
 
+const callOf = (raw: unknown): Call | undefined => {
+  const c = raw as Partial<Call> | undefined
+  return c && (CALL_VERDICTS as readonly unknown[]).includes(c.verdict) && typeof c.reason === 'string' && c.reason.trim() ? { verdict: c.verdict!, reason: c.reason.trim() } : undefined
+}
+
 /**
  * Turns raw model output into a digest that can be shown. Citations to no headline are dropped, a story with no
  * citation is dropped, a money flow stays only when a cited headline states its dollar amount, and empty pros or cons
@@ -121,6 +135,8 @@ export function validateDigest(raw: unknown, headlines: Headline[]): Digest {
       worker: { pros: cleanList(candidate.worker?.pros), cons: cleanList(candidate.worker?.cons) },
       wealthy: { pros: cleanList(candidate.wealthy?.pros), cons: cleanList(candidate.wealthy?.cons) },
       what_it_means: typeof candidate.what_it_means === 'string' ? candidate.what_it_means : '',
+      worker_call: callOf(candidate.worker_call),
+      wealthy_call: callOf(candidate.wealthy_call),
       manufacturing: candidate.manufacturing === true,
       sources,
     })
