@@ -203,6 +203,7 @@ export default function BigPicture() {
     {offline ? <p className="bp-warning" role="alert">The desk server is not running. It starts at login once Site at login is on in Settings.</p> : null}
     {error ? <p className="bp-warning" role="alert">{error}</p> : null}
     {job?.errors.length ? <p className="bp-warning" role="status">{job.errors.join(' · ')}</p> : null}
+    {status?.site?.error ? <p className="bp-warning" role="status">{status.site.error}</p> : null}
     <nav className="bp-tabs" aria-label="Segments and recaps">
       <div role="group" aria-label="Segments">{SEGMENT_TABS.map((s) => <button key={s} className={`chip${tab.kind === 'segment' && tab.name === s ? ' active' : ''}`} aria-pressed={tab.kind === 'segment' && tab.name === s} onClick={() => select({ kind: 'segment', name: s })}>{s}</button>)}</div>
       <div role="group" aria-label="Recaps">{RECAP_TABS.map((r) => <button key={r} className={`chip${tab.kind === 'recap' && tab.name === r ? ' active' : ''}`} aria-pressed={tab.kind === 'recap' && tab.name === r} onClick={() => select({ kind: 'recap', name: r })}>{r} recap</button>)}<button className={`chip${tab.kind === 'settings' ? ' active' : ''}`} aria-pressed={tab.kind === 'settings'} onClick={() => select({ kind: 'settings', name: 'Settings' })}>Settings</button></div>

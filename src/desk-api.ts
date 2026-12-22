@@ -20,7 +20,7 @@ export interface DeskDigest { id: number; segment: string; generatedAt: number; 
 export interface DeskRecap { name: string; stories: Array<DeskStory & { digestId: number; segment: string }> }
 export interface DeskDraft { id: number; digestId: number; storyIndex: number; storyTitle: string; stance: string; take: string; xText: string; linkedinText: string; warnings: string[]; status: string }
 export interface DeskSource { sourceId: string; name: string; url: string; segment: string; lastSuccessAt: number | null; lastErrorAt: number | null; lastError: string | null; lastCount: number }
-export interface DeskStatus { job: { running: boolean; step: string; errors: string[]; finishedAt: number | null }; sources: DeskSource[]; items: number; model: string }
+export interface DeskStatus { job: { running: boolean; step: string; errors: string[]; finishedAt: number | null }; sources: DeskSource[]; items: number; model: string; site: { error: string | null } | null }
 export interface DeskSettings { voiceSamples: string[]; model: { baseUrl: string; model: string }; feeds: Array<{ id: string; name: string; url: string; segment: string; custom?: boolean }>; agents: { site: boolean; schedule: boolean } }
 
 export interface DeskPublication { id: number; draftId: number; target: 'x' | 'linkedin'; channelId: string; postId: string; dueAt: number; status: string }
