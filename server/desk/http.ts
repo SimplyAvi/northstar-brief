@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { agentState, applyAgents, type AgentEnvironment } from './agents.ts'
@@ -6,10 +6,23 @@ import type { Digest, Story } from './digest.ts'
 import { SEGMENTS, type Segment } from './feeds.ts'
 import { approveDraft, type DeskService } from './service.ts'
 import { RETENTION_MS, type DigestRow, type Headline, type PublishTarget } from './store.ts'
+import type { SiteBuild } from './update.ts'
 
 const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' }
 
-export interface DeskServerOptions { service: DeskService; staticDir: string | null; agents: AgentEnvironment; onQuit?: () => void }
+/** What the server needs from the login item's updater: whether to hold the page back, and what to report about the build. */
+export interface SiteBuildView { status(): SiteBuild; holdPage(): boolean }
+
+export interface DeskServerOptions { service: DeskService; staticDir: string | null; agents: AgentEnvironment; onQuit?: () => void; site?: SiteBuildView }
+
+/** A page that reloads itself, shown while the page on disk does not match the server code or is missing. */
+const placeholder = (res: ServerResponse, heading: string, text: string) => {
+  res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '5' })
+  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="5"><title>${heading}</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#07101f;color:#e8eefc;font:16px/1.5 system-ui,sans-serif"><main style="max-width:34rem;padding:2rem"><h1 style="font-size:1.5rem">${heading}</h1><p>${text}</p></main></body></html>`)
+}
+const updatingPage = (res: ServerResponse) => placeholder(res, 'Big picture is updating', 'The site is building the page for the latest change. This page reloads itself every 5 seconds.')
+
+const isFile = (file: string) => { try { return statSync(file).isFile() } catch { return false } }
 
 const send = (res: ServerResponse, status: number, body: unknown) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -39,7 +52,7 @@ function present(row: DigestRow) {
   }
 }
 
-export function createDeskServer({ service, staticDir, agents, onQuit }: DeskServerOptions): Server {
+export function createDeskServer({ service, staticDir, agents, onQuit, site }: DeskServerOptions): Server {
   const { store } = service
   const route = async (req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams) => {
     const method = req.method ?? 'GET'
@@ -65,7 +78,7 @@ export function createDeskServer({ service, staticDir, agents, onQuit }: DeskSer
       const { weekly, recaps } = service.recaps()
       return send(res, 200, { weekly, recaps: recaps.map((r) => ({ name: r.name, stories: r.stories.map((s) => ({ ...presentStory(s.story, s.storyIndex, s.headlines), digestId: s.digestId, segment: s.segment })) })) })
     }
-    if (method === 'GET' && path === '/api/desk/status') return send(res, 200, { job: service.job, sources: store.listSourceStatus(), items: store.countItems(), model: service.modelConfig().model })
+    if (method === 'GET' && path === '/api/desk/status') return send(res, 200, { job: service.job, sources: store.listSourceStatus(), items: store.countItems(), model: service.modelConfig().model, site: site?.status() ?? null })
     if (method === 'POST' && path === '/api/desk/refresh') {
       const body = await readJson(req)
       const segment = typeof body.segment === 'string' && (SEGMENTS as readonly string[]).includes(body.segment) ? (body.segment as Segment) : undefined
@@ -126,11 +139,20 @@ export function createDeskServer({ service, staticDir, agents, onQuit }: DeskSer
 
   const serveStatic = (res: ServerResponse, path: string) => {
     if (!staticDir) return send(res, 404, { error: 'Not found' })
+    if (site?.holdPage()) return updatingPage(res)
     const safe = normalize(path).replace(/^(\.\.[/\\])+/, '')
     let file = join(staticDir, safe)
-    if (!file.startsWith(staticDir) || !existsSync(file) || statSync(file).isDirectory()) file = join(staticDir, 'index.html')
-    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' })
-    createReadStream(file).pipe(res)
+    if (!file.startsWith(staticDir) || !isFile(file)) file = join(staticDir, 'index.html')
+    const stream = createReadStream(file)
+    stream.once('open', () => { res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' }); stream.pipe(res) })
+    // dist is missing before the first build and for a moment while a new build is swapped in.
+    stream.once('error', () => { if (res.headersSent) res.destroy(); else missingPage(res) })
+  }
+  const missingPage = (res: ServerResponse) => {
+    const error = site?.status().error
+    if (error) return placeholder(res, 'Big picture could not build its page', error)
+    if (site) return updatingPage(res)
+    placeholder(res, 'Big picture has no page yet', 'Run npm run build in the project folder, then reload this page.')
   }
 
   return createServer((req, res) => {

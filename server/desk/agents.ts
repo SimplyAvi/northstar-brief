@@ -39,7 +39,7 @@ export function defaultEnvironment(projectDir: string, port: number): AgentEnvir
   }
 }
 
-const siteLabel = (env: AgentEnvironment) => env.siteLabel ?? SITE_LABEL
+export const siteLabel = (env: AgentEnvironment) => env.siteLabel ?? SITE_LABEL
 const scheduleLabel = (env: AgentEnvironment) => env.scheduleLabel ?? SCHEDULE_LABEL
 const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
